@@ -3,6 +3,8 @@
 .env.local
 .env.*.local
 backend/.env
+backend/new.env
+new.env
 frontend/.env
 
 # Python
