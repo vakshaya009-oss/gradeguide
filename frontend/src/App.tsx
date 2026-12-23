@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
-import { AuthPage } from './pages/AuthPage';
+import { AuthenticationPage } from './components/AuthenticationPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SubmitAnswerPage } from './pages/SubmitAnswerPage';
 import { EvaluationHistoryPage } from './pages/EvaluationHistoryPage';
@@ -23,7 +23,7 @@ export const App: React.FC = () => {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth" element={<AuthenticationPage />} />
 
           <Route
             element={

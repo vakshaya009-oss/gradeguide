@@ -29,3 +29,129 @@
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-600;
   }
 }
+
+/* Welcome Sequence Animations (LearningIntro & GradeGuideBranding) */
+@keyframes gg-page-turn {
+  0%, 15% {
+    transform: rotateY(0deg);
+    opacity: 0.95;
+  }
+  50% {
+    transform: rotateY(-165deg);
+    opacity: 0.7;
+  }
+  85%, 100% {
+    transform: rotateY(-180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes gg-bubble-grow {
+  0% {
+    transform: scale(0.72);
+    filter: brightness(0.88);
+    opacity: 0.75;
+  }
+  60% {
+    transform: scale(1.02);
+    filter: brightness(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1);
+    filter: brightness(1.16);
+    opacity: 1;
+  }
+}
+
+@keyframes gg-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes gg-pulse-glow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes gg-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gg-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.gg-page-turn {
+  transform-origin: 200px 236px;
+  animation: gg-page-turn 2.1s ease-in-out infinite;
+}
+
+.gg-page-turn-delayed {
+  transform-origin: 200px 236px;
+  animation: gg-page-turn 2.1s ease-in-out 1.05s infinite;
+}
+
+.gg-bubble-grow {
+  transform-origin: 210px 108px;
+  animation: gg-bubble-grow 5s ease-out forwards;
+}
+
+.gg-float {
+  animation: gg-float 3.2s ease-in-out infinite;
+}
+
+.gg-float-slow {
+  animation: gg-float 4.2s ease-in-out infinite;
+}
+
+.gg-pulse-glow {
+  transform-origin: center;
+  animation: gg-pulse-glow 2.4s ease-in-out infinite;
+}
+
+.gg-fade-up {
+  opacity: 0;
+  animation: gg-fade-up 0.7s ease-out forwards;
+}
+
+.gg-fade-in {
+  animation: gg-fade-in 0.6s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gg-page-turn,
+  .gg-page-turn-delayed,
+  .gg-bubble-grow,
+  .gg-float,
+  .gg-float-slow,
+  .gg-pulse-glow,
+  .gg-fade-up,
+  .gg-fade-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
