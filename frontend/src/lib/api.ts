@@ -57,6 +57,28 @@ export const backendApi = {
     }>(`/api/admin/textbooks/${textbookId}/extract`, { method: 'POST' });
   },
 
+  extractSubmissionOcr(submissionId: string) {
+    return requestJson<{
+      submission_id: string;
+      status: string;
+      average_ocr_confidence: number;
+      has_flagged_text: boolean;
+      pages: Array<{
+        page_order: number;
+        ocr_text: string;
+        ocr_confidence: number;
+        low_confidence_flag: boolean;
+      }>;
+      segmented_answers: Array<{
+        question_number: string;
+        raw_text: string;
+        ocr_confidence: number | null;
+        low_confidence_words: string[];
+      }>;
+      marks_decided: false;
+    }>(`/api/submissions/${submissionId}/ocr`, { method: 'POST' });
+  },
+
   evaluateSubmission(submissionId: string) {
     return requestJson<{
       submission_id: string;
@@ -65,7 +87,12 @@ export const backendApi = {
     }>(`/api/submissions/${submissionId}/evaluate`, { method: 'POST' });
   },
 
-  overrideResult(resultId: string, manualOverrideMarks: number, manualOverrideNotes: string) {
+  overrideResult(
+    resultId: string,
+    manualOverrideMarks: number,
+    manualOverrideNotes: string,
+    correctedOcrText?: string
+  ) {
     return requestJson<{
       result_id: string;
       submission_id: string;
@@ -77,6 +104,7 @@ export const backendApi = {
       body: JSON.stringify({
         manual_override_marks: manualOverrideMarks,
         manual_override_notes: manualOverrideNotes,
+        ...(correctedOcrText !== undefined ? { corrected_ocr_text: correctedOcrText } : {}),
       }),
     });
   },
@@ -122,5 +150,79 @@ export const backendApi = {
       method: 'POST',
       body: JSON.stringify({ message, subject_id: subjectId || null }),
     });
+  },
+
+  askStudyAssistant(payload: {
+    message: string;
+    subject_id?: string | null;
+    semester?: string | null;
+    max_marks?: number | null;
+    mode?: 'explain' | 'answer' | 'revision' | 'questions';
+  }) {
+    return requestJson<{
+      reply: string;
+      source_type: 'textbook' | 'llm' | 'hybrid';
+      source_label: string;
+      llm_used: boolean;
+      grading_capability: false;
+    }>('/api/study-assistant', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async downloadAnnotatedScript(submissionId: string): Promise<void> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/api/submissions/${submissionId}/annotated-script`, {
+      headers,
+    });
+    if (!res.ok) throw new Error(`Download failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gradeguide-annotated-${submissionId.slice(0, 8)}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  async downloadStudyGuidePdf(payload: {
+    subject_name: string;
+    semester?: string;
+    unit?: string;
+    weak_topics?: string[];
+  }): Promise<void> {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`${API_BASE_URL}/api/study-guide/pdf`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`PDF generation failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gradeguide-study-${payload.subject_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  getAdminLlmUsage() {
+    return requestJson<{
+      total_calls: number;
+      successful_calls: number;
+      error_calls: number;
+      disabled_calls: number;
+      gemini_configured: boolean;
+      gemini_model: string;
+      recent_events: Array<{
+        timestamp: string;
+        feature: string;
+        status: string;
+        source_type: string;
+        detail: string;
+      }>;
+    }>('/api/admin/llm-usage');
   },
 };

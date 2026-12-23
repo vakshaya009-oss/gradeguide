@@ -28,6 +28,8 @@ export const ResultPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [extractingOcr, setExtractingOcr] = useState(false);
+  const [ocrMessage, setOcrMessage] = useState<string | null>(null);
 
   const loadData = async () => {
     if (!supabase || !submissionId) {
@@ -62,6 +64,24 @@ export const ResultPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [submissionId]);
+
+  const handleRunOcrOnly = async () => {
+    if (!submissionId) return;
+    setExtractingOcr(true);
+    setError(null);
+    setOcrMessage(null);
+    try {
+      const res = await backendApi.extractSubmissionOcr(submissionId);
+      setOcrMessage(
+        `OCR complete (${res.segmented_answers.length} question segment(s) detected, avg confidence ${Math.round(res.average_ocr_confidence * 100)}%). No marks were decided.`
+      );
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'OCR extraction failed.');
+    } finally {
+      setExtractingOcr(false);
+    }
+  };
 
   const handleRerunEvaluation = async () => {
     if (!submissionId) return;
@@ -101,15 +121,26 @@ export const ResultPage: React.FC = () => {
         >
           <ArrowLeft className="h-4 w-4" /> Back to Evaluation History
         </Link>
-        <button
-          type="button"
-          onClick={handleRerunEvaluation}
-          disabled={retrying}
-          className="btn-secondary"
-        >
-          <RefreshCw className={`h-4 w-4 ${retrying ? 'animate-spin' : ''}`} />
-          Re-run Rule Engine
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRunOcrOnly}
+            disabled={extractingOcr || retrying}
+            className="btn-secondary"
+          >
+            <ListChecks className={`h-4 w-4 ${extractingOcr ? 'animate-pulse' : ''}`} />
+            {extractingOcr ? 'Extracting OCR...' : 'Extract Text (OCR Only)'}
+          </button>
+          <button
+            type="button"
+            onClick={handleRerunEvaluation}
+            disabled={retrying || extractingOcr}
+            className="btn-secondary"
+          >
+            <RefreshCw className={`h-4 w-4 ${retrying ? 'animate-spin' : ''}`} />
+            Re-run Rule Engine
+          </button>
+        </div>
       </div>
 
       {/* Summary Header Card */}
@@ -182,6 +213,41 @@ export const ResultPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {ocrMessage && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+          {ocrMessage}
+        </div>
+      )}
+
+      {submission.combined_ocr_text && (
+        <div className="card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink-900">
+              Extracted OCR Text (Verification)
+            </h2>
+            {submission.average_ocr_confidence !== null && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  Number(submission.average_ocr_confidence) < 0.65
+                    ? 'bg-amber-100 text-amber-900'
+                    : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                Avg Confidence: {Math.round(Number(submission.average_ocr_confidence) * 100)}%
+              </span>
+            )}
+          </div>
+          {submission.has_flagged_answers && submission.total_marks_awarded === null && (
+            <p className="mt-2 text-xs font-medium text-amber-800">
+              Some words or pages had low OCR confidence and are flagged for manual verification.
+            </p>
+          )}
+          <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg border border-ink-200 bg-ink-50 p-3 font-mono text-xs text-ink-800">
+            {submission.combined_ocr_text}
+          </pre>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

@@ -8,6 +8,7 @@ export const AdminReviewQueuePage: React.FC = () => {
   const [items, setItems] = useState<EvaluationResult[]>([]);
   const [overrideMarks, setOverrideMarks] = useState<Record<string, string>>({});
   const [overrideNotes, setOverrideNotes] = useState<Record<string, string>>({});
+  const [correctedOcr, setCorrectedOcr] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,10 +25,13 @@ export const AdminReviewQueuePage: React.FC = () => {
     const list = (data as EvaluationResult[]) || [];
     setItems(list);
     const marksSeed: Record<string, string> = {};
+    const ocrSeed: Record<string, string> = {};
     list.forEach((item) => {
       marksSeed[item.id] = String(item.marks_awarded);
+      ocrSeed[item.id] = item.extracted_answer || '';
     });
     setOverrideMarks(marksSeed);
+    setCorrectedOcr(ocrSeed);
   };
 
   useEffect(() => {
@@ -40,7 +44,16 @@ export const AdminReviewQueuePage: React.FC = () => {
     setMsg(null);
     try {
       const value = Number(overrideMarks[item.id] ?? item.marks_awarded);
-      await backendApi.overrideResult(item.id, value, overrideNotes[item.id] || '');
+      const updatedOcr =
+        correctedOcr[item.id] !== undefined && correctedOcr[item.id] !== (item.extracted_answer || '')
+          ? correctedOcr[item.id]
+          : undefined;
+      await backendApi.overrideResult(
+        item.id,
+        value,
+        overrideNotes[item.id] || '',
+        updatedOcr
+      );
       setMsg(`Manual review saved for Q${item.question_number}. Submission totals recalculated.`);
       await loadQueue();
     } catch (err) {
@@ -108,10 +121,18 @@ export const AdminReviewQueuePage: React.FC = () => {
 
             <div className="grid gap-3 md:grid-cols-2">
               <div className="rounded-lg border border-ink-200 bg-ink-50 p-3">
-                <p className="text-[10px] font-bold uppercase text-ink-500">OCR Student Answer</p>
-                <p className="mt-1 whitespace-pre-wrap text-xs text-ink-800">
-                  {item.extracted_answer || '(Empty)'}
+                <p className="text-[10px] font-bold uppercase text-ink-500">
+                  OCR Student Answer (Editable)
                 </p>
+                <textarea
+                  rows={4}
+                  value={correctedOcr[item.id] ?? ''}
+                  onChange={(e) =>
+                    setCorrectedOcr((prev) => ({ ...prev, [item.id]: e.target.value }))
+                  }
+                  placeholder="(Empty — type corrected text if needed)"
+                  className="mt-1.5 w-full rounded-md border border-ink-200 bg-white p-2 text-xs text-ink-800 focus:border-ink-500 focus:outline-none"
+                />
               </div>
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
                 <p className="text-[10px] font-bold uppercase text-emerald-700">

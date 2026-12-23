@@ -1,4 +1,4 @@
-# RubricCore — Independent Textbook-Based Rule-Driven Answer Evaluation Engine
+# GradeGuide — Independent Textbook-Based Rule-Driven Answer Evaluation Engine
 
 A complete full-stack web application that evaluates handwritten student answer sheets strictly using **deterministic Python textbook rules** — never an LLM.
 

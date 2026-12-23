@@ -49,8 +49,27 @@ export const DashboardPage: React.FC = () => {
       }
     };
     load();
+
+    // Auto-refresh dashboard graphs & history when an evaluation completes
+    const channel = supabase
+      .channel(`student-submissions-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'submissions',
+          filter: `student_id=eq.${user.id}`,
+        },
+        () => {
+          load();
+        }
+      )
+      .subscribe();
+
     return () => {
       cancelled = true;
+      supabase?.removeChannel(channel);
     };
   }, [user]);
 

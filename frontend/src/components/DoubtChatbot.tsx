@@ -9,6 +9,8 @@ interface ChatBubble {
   id: string;
   role: 'user' | 'assistant';
   message: string;
+  source_type?: 'textbook' | 'llm' | 'hybrid';
+  source_label?: string;
 }
 
 export const DoubtChatbot: React.FC = () => {
@@ -16,6 +18,8 @@ export const DoubtChatbot: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subjectId, setSubjectId] = useState<string>('');
+  const [semester, setSemester] = useState<string>('');
+  const [mode, setMode] = useState<'explain' | 'answer' | 'revision' | 'questions'>('explain');
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatBubble[]>([]);
   const [sending, setSending] = useState(false);
@@ -51,10 +55,21 @@ export const DoubtChatbot: React.FC = () => {
     setInput('');
 
     try {
-      const res = await backendApi.askDoubtChatbot(trimmed, subjectId || null);
+      const res = await backendApi.askStudyAssistant({
+        message: trimmed,
+        subject_id: subjectId || null,
+        semester: semester || null,
+        mode,
+      });
       setMessages((prev) => [
         ...prev,
-        { id: `reply-${Date.now()}`, role: 'assistant', message: res.reply },
+        {
+          id: `reply-${Date.now()}`,
+          role: 'assistant',
+          message: res.reply,
+          source_type: res.source_type,
+          source_label: res.source_label,
+        },
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to reach doubt-solving chatbot.');
@@ -101,7 +116,7 @@ export const DoubtChatbot: React.FC = () => {
             </span>
           </div>
 
-          <div className="border-b border-ink-100 px-3 py-2">
+          <div className="space-y-1.5 border-b border-ink-100 px-3 py-2">
             <select
               value={subjectId}
               onChange={(e) => setSubjectId(e.target.value)}
@@ -114,6 +129,25 @@ export const DoubtChatbot: React.FC = () => {
                 </option>
               ))}
             </select>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={semester}
+                onChange={(e) => setSemester(e.target.value)}
+                placeholder="Semester (optional)"
+                className="input-field py-1 text-[11px]"
+              />
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as 'explain' | 'answer' | 'revision' | 'questions')}
+                className="input-field py-1 text-[11px]"
+              >
+                <option value="explain">Explain</option>
+                <option value="answer">Exam Answer</option>
+                <option value="revision">Revision Notes</option>
+                <option value="questions">Imp. Questions</option>
+              </select>
+            </div>
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto bg-ink-50 p-3">
@@ -133,7 +167,16 @@ export const DoubtChatbot: React.FC = () => {
                     : 'border border-ink-200 bg-white text-ink-800'
                 }`}
               >
-                {m.message}
+                {m.source_label && (
+                  <div className="mb-1 inline-block rounded bg-ink-100 px-1.5 py-0.5 text-[10px] font-medium text-ink-600">
+                    {m.source_type === 'textbook'
+                      ? 'Textbook'
+                      : m.source_type === 'hybrid'
+                        ? 'Textbook + LLM'
+                        : 'External LLM'}
+                  </div>
+                )}
+                <div>{m.message}</div>
               </div>
             ))}
             {error && (

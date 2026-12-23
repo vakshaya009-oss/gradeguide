@@ -40,7 +40,7 @@ export const Layout: React.FC = () => {
               <BookOpenCheck className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-tight text-ink-900">RubricCore</p>
+              <p className="text-sm font-bold leading-tight text-ink-900">GradeGuide</p>
               <p className="text-[11px] font-medium text-ink-500">Rule-Driven Evaluator</p>
             </div>
           </div>
@@ -113,7 +113,7 @@ export const Layout: React.FC = () => {
           <header className="sticky top-0 z-30 flex items-center justify-between border-b border-ink-200 bg-white px-4 py-3 lg:hidden">
             <div className="flex items-center gap-2">
               <BookOpenCheck className="h-5 w-5 text-ink-900" />
-              <span className="text-sm font-bold text-ink-900">RubricCore</span>
+              <span className="text-sm font-bold text-ink-900">GradeGuide</span>
             </div>
             <div className="flex items-center gap-3 text-xs font-medium">
               <NavLink to="/">Dashboard</NavLink>

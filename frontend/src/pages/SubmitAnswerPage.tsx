@@ -13,9 +13,16 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { backendApi } from '../lib/api';
 import { CameraCapture } from '../components/CameraCapture';
 import type { Examination, Subject } from '../types';
+
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB (matches Supabase answer-sheets bucket)
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
 
 interface StagedPage {
   id: string;
@@ -75,8 +82,19 @@ export const SubmitAnswerPage: React.FC = () => {
 
   const addFiles = (fileList: FileList | null, sourceType: 'gallery' | 'pdf') => {
     if (!fileList) return;
+    setError(null);
     const additions: StagedPage[] = [];
+    const rejected: string[] = [];
+
     Array.from(fileList).forEach((file) => {
+      if (!ALLOWED_MIME_TYPES.has(file.type)) {
+        rejected.push(`${file.name}: unsupported type (${file.type || 'unknown'}). Use JPG, PNG, WebP, or PDF.`);
+        return;
+      }
+      if (file.size > MAX_FILE_SIZE_BYTES) {
+        rejected.push(`${file.name}: exceeds 25 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`);
+        return;
+      }
       const isImage = file.type.startsWith('image/');
       additions.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -85,7 +103,13 @@ export const SubmitAnswerPage: React.FC = () => {
         sourceType,
       });
     });
-    setPages((prev) => [...prev, ...additions]);
+
+    if (rejected.length > 0) {
+      setError(rejected.join(' '));
+    }
+    if (additions.length > 0) {
+      setPages((prev) => [...prev, ...additions]);
+    }
   };
 
   const handleCameraCaptured = (file: File, previewUrl: string) => {
@@ -188,8 +212,7 @@ export const SubmitAnswerPage: React.FC = () => {
         if (pageErr) throw pageErr;
       }
 
-      setStageMessage('Running OCR & deterministic textbook rule evaluation...');
-      await backendApi.evaluateSubmission(submissionId);
+      setStageMessage('Submission saved with status: Uploaded. Redirecting...');
       navigate(`/results/${submissionId}`);
     } catch (err) {
       setError(
@@ -416,7 +439,7 @@ export const SubmitAnswerPage: React.FC = () => {
           className="btn-primary px-6 py-2.5"
         >
           <Send className="h-4 w-4" />
-          {submitting ? 'Submitting & Evaluating...' : 'Submit for Rule-Based Evaluation'}
+          {submitting ? 'Uploading Pages...' : 'Submit Answer Sheet'}
         </button>
       </div>
 

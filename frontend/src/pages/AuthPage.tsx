@@ -53,7 +53,7 @@ export const AuthPage: React.FC = () => {
               <BookOpenCheck className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-ink-900">RubricCore</h1>
+              <h1 className="text-xl font-bold text-ink-900">GradeGuide</h1>
               <p className="text-xs text-ink-500">
                 Textbook-Based Rule-Driven Answer Evaluation
               </p>

@@ -88,6 +88,7 @@ class DryRunEvaluateRequest(BaseModel):
 class ManualOverrideRequest(BaseModel):
     manual_override_marks: float = Field(ge=0.0)
     manual_override_notes: str = ""
+    corrected_ocr_text: Optional[str] = None
 
 
 class DoubtChatRequest(BaseModel):
@@ -257,6 +258,141 @@ def _load_rubrics_for_exam(sb, examination_id: str) -> list[QuestionRubric]:
             )
         )
     return rubrics
+
+
+# ---------------------------------------------------------------------------
+# Student/Admin: OCR-Only Extraction (NO grading or mark allocation)
+# ---------------------------------------------------------------------------
+@app.post("/api/submissions/{submission_id}/ocr")
+def extract_submission_ocr(submission_id: str, user: dict = Depends(require_auth)) -> dict:
+    sb = get_supabase_admin()
+
+    sub_resp = (
+        sb.table("submissions")
+        .select("*")
+        .eq("id", submission_id)
+        .maybe_single()
+        .execute()
+    )
+    submission = sub_resp.data
+    if not submission:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+
+    if user.get("role") != "admin" and submission["student_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to run OCR on this submission.")
+
+    pages_resp = (
+        sb.table("submission_pages")
+        .select("*")
+        .eq("submission_id", submission_id)
+        .order("page_order")
+        .execute()
+    )
+    pages = pages_resp.data or []
+    if not pages:
+        raise HTTPException(status_code=400, detail="Submission has no uploaded answer sheet pages.")
+
+    sb.table("submissions").update({"status": "ocr_processing", "error_message": None}).eq(
+        "id", submission_id
+    ).execute()
+
+    try:
+        from engine.segmenter import segment_answers
+
+        combined_texts: list[str] = []
+        all_words: list[OCRWord] = []
+        page_confidences: list[float] = []
+        page_summaries: list[dict] = []
+        running_page = 1
+
+        for page_row in pages:
+            file_bytes = sb.storage.from_("answer-sheets").download(page_row["storage_path"])
+            ocr_results = run_ocr_on_file(
+                file_bytes=file_bytes,
+                mime_type=page_row["mime_type"],
+                starting_page_number=running_page,
+            )
+            running_page += len(ocr_results)
+
+            page_text = "\n\n".join(r.text for r in ocr_results if r.text).strip()
+            page_words = [w for r in ocr_results for w in r.words]
+            page_avg_conf = (
+                round(sum(r.average_confidence for r in ocr_results) / len(ocr_results), 4)
+                if ocr_results
+                else 0.0
+            )
+            low_conf = page_avg_conf < settings.ocr_confidence_threshold or not page_text
+
+            combined_texts.append(page_text)
+            all_words.extend(page_words)
+            page_confidences.append(page_avg_conf)
+            page_summaries.append(
+                {
+                    "page_order": page_row["page_order"],
+                    "ocr_text": page_text,
+                    "ocr_confidence": page_avg_conf,
+                    "low_confidence_flag": low_conf,
+                }
+            )
+
+            sb.table("submission_pages").update(
+                {
+                    "ocr_text": page_text,
+                    "ocr_confidence": page_avg_conf,
+                    "ocr_words_json": [w.model_dump() for w in page_words[:2000]],
+                }
+            ).eq("id", page_row["id"]).execute()
+
+        full_ocr_text = "\n\n".join(combined_texts).strip()
+        overall_ocr_conf = (
+            round(sum(page_confidences) / len(page_confidences), 4)
+            if page_confidences
+            else 0.0
+        )
+        segments = segment_answers(
+            ocr_text=full_ocr_text,
+            ocr_words=all_words,
+            low_confidence_threshold=settings.ocr_confidence_threshold,
+            default_confidence=overall_ocr_conf,
+        )
+        has_flagged = (
+            overall_ocr_conf < settings.ocr_confidence_threshold
+            or not full_ocr_text
+            or any(p["low_confidence_flag"] for p in page_summaries)
+            or any(bool(s.low_confidence_words) for s in segments)
+        )
+
+        # NO marks decided during OCR
+        next_status = "needs_review" if has_flagged else "uploaded"
+        sb.table("submissions").update(
+            {
+                "status": next_status,
+                "combined_ocr_text": full_ocr_text,
+                "average_ocr_confidence": overall_ocr_conf,
+                "has_flagged_answers": has_flagged,
+                "error_message": None,
+            }
+        ).eq("id", submission_id).execute()
+
+        return {
+            "submission_id": submission_id,
+            "status": next_status,
+            "average_ocr_confidence": overall_ocr_conf,
+            "has_flagged_text": has_flagged,
+            "pages": page_summaries,
+            "segmented_answers": [s.model_dump() for s in segments],
+            "marks_decided": False,
+        }
+    except OCRUnavailableError as exc:
+        sb.table("submissions").update(
+            {"status": "failed", "error_message": str(exc)}
+        ).eq("id", submission_id).execute()
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        sb.table("submissions").update(
+            {"status": "failed", "error_message": str(exc)[:1000]}
+        ).eq("id", submission_id).execute()
+        raise HTTPException(status_code=500, detail=f"OCR extraction failed: {exc}") from exc
 
 
 @app.post("/api/submissions/{submission_id}/evaluate")
@@ -451,18 +587,39 @@ def override_evaluation_result(
     else:
         new_status, new_color = "incorrect", "red"
 
-    sb.table("evaluation_results").update(
+    update_payload: dict = {
+        "manual_override_marks": payload.manual_override_marks,
+        "manual_override_notes": payload.manual_override_notes.strip(),
+        "marks_awarded": payload.manual_override_marks,
+        "status": new_status,
+        "highlight_color": new_color,
+        "flagged_for_review": False,
+        "reviewed_by": admin["id"],
+        "reviewed_at": now_iso,
+    }
+    if payload.corrected_ocr_text is not None:
+        update_payload["extracted_answer"] = payload.corrected_ocr_text.strip()
+
+    # Append immutable audit entry to rule_trace
+    existing_trace = list(row.get("rule_trace") or [])
+    prev_marks = float(row.get("marks_awarded") or 0.0)
+    existing_trace.append(
         {
-            "manual_override_marks": payload.manual_override_marks,
-            "manual_override_notes": payload.manual_override_notes.strip(),
-            "marks_awarded": payload.manual_override_marks,
-            "status": new_status,
-            "highlight_color": new_color,
-            "flagged_for_review": False,
-            "reviewed_by": admin["id"],
-            "reviewed_at": now_iso,
+            "step": "admin_manual_review",
+            "rule": "manual_override",
+            "delta": round(payload.manual_override_marks - prev_marks, 2),
+            "running_total": payload.manual_override_marks,
+            "detail": (
+                f"Reviewed by {admin.get('email') or admin['id']} at {now_iso}. "
+                f"Marks changed {prev_marks} -> {payload.manual_override_marks}."
+                + (" OCR text updated." if payload.corrected_ocr_text is not None else "")
+                + (f" Notes: {payload.manual_override_notes.strip()}" if payload.manual_override_notes.strip() else "")
+            ),
         }
-    ).eq("id", result_id).execute()
+    )
+    update_payload["rule_trace"] = existing_trace
+
+    sb.table("evaluation_results").update(update_payload).eq("id", result_id).execute()
 
     # Recompute deterministic submission totals
     all_res_resp = (
@@ -566,3 +723,171 @@ def academic_doubt_chat(payload: DoubtChatRequest, user: dict = Depends(require_
     ).execute()
 
     return {"reply": reply, "grading_capability": False}
+
+
+# ---------------------------------------------------------------------------
+# Annotated Colour-Coded Answer Script Download (Original File Unchanged)
+# ---------------------------------------------------------------------------
+@app.get("/api/submissions/{submission_id}/annotated-script")
+def download_annotated_script(submission_id: str, user: dict = Depends(require_auth)):
+    from fastapi.responses import HTMLResponse
+    from services.study_pdf import build_annotated_script_html
+
+    sb = get_supabase_admin()
+    sub_resp = (
+        sb.table("submissions")
+        .select("*, subjects(name), examinations(title)")
+        .eq("id", submission_id)
+        .maybe_single()
+        .execute()
+    )
+    submission = sub_resp.data
+    if not submission:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+    if user.get("role") != "admin" and submission["student_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to access this submission.")
+
+    res_resp = (
+        sb.table("evaluation_results")
+        .select("*")
+        .eq("submission_id", submission_id)
+        .order("question_number")
+        .execute()
+    )
+    html_doc = build_annotated_script_html(submission, res_resp.data or [])
+    return HTMLResponse(
+        content=html_doc,
+        headers={
+            "Content-Disposition": f'attachment; filename="gradeguide-annotated-{submission_id[:8]}.html"'
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# AI Study Assistant (Textbook-First with Optional LLM Fallback)
+# ---------------------------------------------------------------------------
+class StudyAssistantRequest(BaseModel):
+    message: str = Field(min_length=2, max_length=2000)
+    subject_id: Optional[str] = None
+    semester: Optional[str] = None
+    max_marks: Optional[float] = None
+    mode: str = "explain"
+
+
+@app.post("/api/study-assistant")
+def study_assistant(payload: StudyAssistantRequest, user: dict = Depends(require_auth)) -> dict:
+    from services.llm_fallback import generate_answer_with_fallback
+
+    sb = get_supabase_admin()
+    subject_name: Optional[str] = None
+    context_excerpt: Optional[str] = None
+
+    if payload.subject_id:
+        subj = sb.table("subjects").select("name").eq("id", payload.subject_id).maybe_single().execute()
+        if subj.data:
+            subject_name = subj.data["name"]
+
+        # Search approved reference answers first, then textbook pages
+        ref_q = (
+            sb.table("exam_questions")
+            .select("question_number, question_text, reference_answer")
+            .eq("subject_id", payload.subject_id)
+            .limit(3)
+            .execute()
+        )
+        excerpts: list[str] = []
+        for q in (ref_q.data or []):
+            excerpts.append(f"[{q['question_number']}] {q['question_text']}\n{q['reference_answer'][:700]}")
+
+        tbs = sb.table("textbooks").select("id").eq("subject_id", payload.subject_id).limit(2).execute()
+        tb_ids = [t["id"] for t in (tbs.data or [])]
+        if tb_ids:
+            pages = (
+                sb.table("textbook_pages")
+                .select("page_number, content")
+                .in_("textbook_id", tb_ids)
+                .limit(2)
+                .execute()
+            )
+            for p in (pages.data or []):
+                excerpts.append(f"[Textbook p.{p['page_number']}] {p['content'][:800]}")
+
+        if excerpts:
+            context_excerpt = "\n\n".join(excerpts)
+
+    try:
+        result = generate_answer_with_fallback(
+            question=payload.message,
+            textbook_excerpt=context_excerpt,
+            subject_name=subject_name,
+            semester=payload.semester,
+            max_marks=payload.max_marks,
+            mode=payload.mode if payload.mode in ("explain", "answer", "revision", "questions") else "explain",
+            user_id=user["id"],
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LLM fallback failed: {exc}") from exc
+
+    return {**result, "grading_capability": False}
+
+
+# ---------------------------------------------------------------------------
+# Weak Subject Study Guide PDF Generator
+# ---------------------------------------------------------------------------
+class StudyGuidePdfRequest(BaseModel):
+    subject_name: str = Field(min_length=1, max_length=200)
+    semester: str = "All Semesters"
+    unit: str = "All Units"
+    weak_topics: list[str] = Field(default_factory=list)
+
+
+@app.post("/api/study-guide/pdf")
+def generate_study_guide_pdf(payload: StudyGuidePdfRequest, user: dict = Depends(require_auth)):
+    from fastapi.responses import Response
+    from services.study_pdf import build_simple_pdf
+
+    topics = payload.weak_topics or ["Core Definitions", "Key Concepts & Derivations", "Exam Practice"]
+    sections: list[tuple[str, list[str]]] = [
+        (
+            "Overview",
+            [
+                f"Subject: {payload.subject_name}",
+                f"Semester: {payload.semester}",
+                f"Unit / Module: {payload.unit}",
+                f"Student: {user.get('full_name') or user.get('email')}",
+            ],
+        ),
+        (
+            "Personalized Study Plan",
+            [f"{idx}. Focus on '{t}' — review textbook definitions, write one worked example, and self-test." for idx, t in enumerate(topics, 1)],
+        ),
+        (
+            "Topic Explanations & Important Concepts",
+            [f"- {t}: Break down the core principle, key terms, and formulas from your uploaded syllabus notes." for t in topics],
+        ),
+        (
+            "Practice Questions & Quick Revision Points",
+            [
+                "1. Define the core terms covered in this unit in 2-3 sentences.",
+                "2. Compare the two main methods/models in this unit with one example each.",
+                "3. Revise key equations, diagrams, and edge cases before the exam.",
+            ],
+        ),
+    ]
+    pdf_bytes = build_simple_pdf(f"GradeGuide Study Plan — {payload.subject_name}", sections)
+    safe_name = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in payload.subject_name)[:40]
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="gradeguide-study-{safe_name}.pdf"'},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Admin: LLM Usage & Error Monitoring
+# ---------------------------------------------------------------------------
+@app.get("/api/admin/llm-usage")
+def admin_llm_usage(admin: dict = Depends(require_admin)) -> dict:
+    from services.llm_fallback import get_llm_usage_summary
+
+    return get_llm_usage_summary()
