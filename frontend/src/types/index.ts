@@ -248,3 +248,19 @@ export interface DoubtChatMessage {
   message: string;
   created_at: string;
 }
+
+export type AttendanceActivityType =
+  | 'exam_submission'
+  | 'practice_quiz'
+  | 'mock_test'
+  | 'revision_session';
+
+export interface AcademicAttendance {
+  id: string;
+  student_id: string;
+  activity_date: string; // YYYY-MM-DD (student local date)
+  activity_type: AttendanceActivityType;
+  completion_status: 'completed' | 'incomplete';
+  reference_id?: string | null;
+  created_at: string;
+}

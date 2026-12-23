@@ -8,6 +8,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { SubmitAnswerPage } from './pages/SubmitAnswerPage';
 import { EvaluationHistoryPage } from './pages/EvaluationHistoryPage';
 import { ResultPage } from './pages/ResultPage';
+import { QuizPage } from './pages/QuizPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -35,6 +36,7 @@ export const App: React.FC = () => {
             <Route path="/submit" element={<SubmitAnswerPage />} />
             <Route path="/history" element={<EvaluationHistoryPage />} />
             <Route path="/results/:submissionId" element={<ResultPage />} />
+            <Route path="/quiz" element={<QuizPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 
             <Route

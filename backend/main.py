@@ -891,3 +891,202 @@ def admin_llm_usage(admin: dict = Depends(require_admin)) -> dict:
     from services.llm_fallback import get_llm_usage_summary
 
     return get_llm_usage_summary()
+
+
+# ---------------------------------------------------------------------------
+# Chapter-Wise Smart MCQ Quiz Module (Separate from deterministic exam grading)
+# ---------------------------------------------------------------------------
+class QuizGenerateRequest(BaseModel):
+    subject_id: str
+    chapter_id: str
+    semester: Optional[str] = None
+    question_count: int = Field(default=10, ge=5, le=20)
+    difficulty: str = "medium"
+    timer_minutes: Optional[int] = Field(default=None, ge=1, le=120)
+
+
+class QuizSubmitRequest(BaseModel):
+    responses: dict[str, Optional[int]] = Field(default_factory=dict)
+    time_taken_seconds: int = Field(default=0, ge=0)
+
+
+@app.post("/api/quiz/generate")
+def generate_quiz(payload: QuizGenerateRequest, user: dict = Depends(require_auth)) -> dict:
+    from services.quiz_service import generate_chapter_mcqs
+
+    if payload.question_count not in (5, 10, 15, 20):
+        raise HTTPException(status_code=400, detail="question_count must be 5, 10, 15, or 20.")
+    difficulty = payload.difficulty.lower()
+    if difficulty not in ("easy", "medium", "hard"):
+        raise HTTPException(status_code=400, detail="difficulty must be easy, medium, or hard.")
+
+    sb = get_supabase_admin()
+
+    subj = sb.table("subjects").select("id, name").eq("id", payload.subject_id).maybe_single().execute()
+    if not subj.data:
+        raise HTTPException(status_code=404, detail="Subject not found.")
+    subject_name = subj.data["name"]
+
+    chap = sb.table("chapters").select("id, title").eq("id", payload.chapter_id).maybe_single().execute()
+    if not chap.data:
+        raise HTTPException(status_code=404, detail="Chapter not found.")
+    chapter_name = chap.data["title"]
+
+    # Retrieve actual textbook content for this subject/chapter
+    excerpts: list[str] = []
+    tbs = sb.table("textbooks").select("id, title").eq("subject_id", payload.subject_id).limit(5).execute()
+    tb_ids = [t["id"] for t in (tbs.data or [])]
+    if tb_ids:
+        pages = (
+            sb.table("textbook_pages")
+            .select("page_number, content")
+            .in_("textbook_id", tb_ids)
+            .limit(12)
+            .execute()
+        )
+        # Prioritize pages that mention words from the chapter title
+        chapter_words = {w.lower() for w in chapter_name.split() if len(w) > 3}
+        scored_pages = []
+        for p in (pages.data or []):
+            content = p.get("content") or ""
+            lower_c = content.lower()
+            hits = sum(1 for w in chapter_words if w in lower_c)
+            scored_pages.append((hits, p.get("page_number", 0), content))
+        scored_pages.sort(key=lambda x: (-x[0], x[1]))
+        for _, pg, content in scored_pages[:6]:
+            if content.strip():
+                excerpts.append(f"[Page {pg}] {content[:2000]}")
+
+    topics = sb.table("topics").select("title, summary").eq("chapter_id", payload.chapter_id).limit(10).execute()
+    for t in (topics.data or []):
+        line = f"[Topic: {t['title']}] {t.get('summary') or ''}".strip()
+        if line:
+            excerpts.append(line)
+
+    textbook_content = "\n\n".join(excerpts) if excerpts else None
+
+    try:
+        questions, source_type = generate_chapter_mcqs(
+            chapter_name=chapter_name,
+            subject_name=subject_name,
+            question_count=payload.question_count,
+            difficulty=difficulty,  # type: ignore[arg-type]
+            textbook_content=textbook_content,
+            user_id=user["id"],
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    insert_res = (
+        sb.table("quiz_sessions")
+        .insert(
+            {
+                "student_id": user["id"],
+                "subject_id": payload.subject_id,
+                "chapter_id": payload.chapter_id,
+                "semester": payload.semester,
+                "subject_name": subject_name,
+                "chapter_name": chapter_name,
+                "difficulty": difficulty,
+                "question_count": payload.question_count,
+                "timer_minutes": payload.timer_minutes,
+                "source_type": source_type,
+                "questions": questions,
+                "total_questions": len(questions),
+                "status": "in_progress",
+            }
+        )
+        .execute()
+    )
+    quiz_row = (insert_res.data or [{}])[0]
+
+    # Never expose correct_option_index or explanation before submission
+    safe_questions = [
+        {"id": q["id"], "question": q["question"], "options": q["options"]}
+        for q in questions
+    ]
+
+    return {
+        "quiz_id": quiz_row.get("id"),
+        "subject_name": subject_name,
+        "chapter_name": chapter_name,
+        "difficulty": difficulty,
+        "timer_minutes": payload.timer_minutes,
+        "source_type": source_type,
+        "total_questions": len(safe_questions),
+        "questions": safe_questions,
+    }
+
+
+@app.post("/api/quiz/{quiz_id}/submit")
+def submit_quiz(
+    quiz_id: str,
+    payload: QuizSubmitRequest,
+    user: dict = Depends(require_auth),
+) -> dict:
+    from datetime import datetime, timezone
+    from services.quiz_service import score_quiz_submission
+
+    sb = get_supabase_admin()
+    session_res = (
+        sb.table("quiz_sessions")
+        .select("*")
+        .eq("id", quiz_id)
+        .maybe_single()
+        .execute()
+    )
+    session = session_res.data
+    if not session:
+        raise HTTPException(status_code=404, detail="Quiz session not found.")
+    if session["student_id"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Access denied.")
+
+    questions = session.get("questions") or []
+    scored = score_quiz_submission(questions, payload.responses)
+    completed_at = datetime.now(timezone.utc).isoformat()
+
+    sb.table("quiz_sessions").update(
+        {
+            "student_responses": payload.responses,
+            "correct_answers": scored["correct_answers"],
+            "score": scored["score"],
+            "total_questions": scored["total_questions"],
+            "correct_count": scored["correct_count"],
+            "incorrect_count": scored["incorrect_count"],
+            "unanswered_count": scored["unanswered_count"],
+            "percentage": scored["percentage"],
+            "time_taken_seconds": payload.time_taken_seconds,
+            "performance_status": scored["performance_status"],
+            "status": "completed",
+            "completed_at": completed_at,
+        }
+    ).eq("id", quiz_id).execute()
+
+    return {
+        "quiz_id": quiz_id,
+        "subject_name": session.get("subject_name"),
+        "chapter_name": session.get("chapter_name"),
+        "difficulty": session.get("difficulty"),
+        "time_taken_seconds": payload.time_taken_seconds,
+        "completed_at": completed_at,
+        **scored,
+    }
+
+
+@app.get("/api/quiz/history")
+def quiz_history(user: dict = Depends(require_auth)) -> list[dict]:
+    sb = get_supabase_admin()
+    res = (
+        sb.table("quiz_sessions")
+        .select(
+            "id, subject_id, chapter_id, subject_name, chapter_name, semester, difficulty, "
+            "question_count, source_type, score, total_questions, correct_count, "
+            "incorrect_count, unanswered_count, percentage, time_taken_seconds, "
+            "performance_status, status, completed_at, created_at"
+        )
+        .eq("student_id", user["id"])
+        .eq("status", "completed")
+        .order("completed_at", desc=True)
+        .execute()
+    )
+    return res.data or []

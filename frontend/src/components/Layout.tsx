@@ -9,6 +9,7 @@ import {
   Shield,
   LogOut,
   LogIn,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SetupBanner } from './SetupBanner';
@@ -54,6 +55,9 @@ export const Layout: React.FC = () => {
             </NavLink>
             <NavLink to="/submit" className={navItemClass}>
               <Upload className="h-4 w-4" /> Submit Answer Sheet
+            </NavLink>
+            <NavLink to="/quiz" className={navItemClass}>
+              <Sparkles className="h-4 w-4" /> Smart MCQ Quiz
             </NavLink>
             <NavLink to="/history" className={navItemClass}>
               <History className="h-4 w-4" /> Evaluation History
@@ -118,6 +122,7 @@ export const Layout: React.FC = () => {
             <div className="flex items-center gap-3 text-xs font-medium">
               <NavLink to="/">Dashboard</NavLink>
               <NavLink to="/submit">Submit</NavLink>
+              <NavLink to="/quiz">Quiz</NavLink>
               <NavLink to="/history">History</NavLink>
               {(profile?.role === 'admin' || !configured) && (
                 <NavLink to="/admin/textbooks">Admin</NavLink>

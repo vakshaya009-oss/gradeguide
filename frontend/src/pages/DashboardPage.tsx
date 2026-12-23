@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SubmissionStatusBadge } from '../components/StatusBadge';
+import { AttendanceTracker } from '../components/AttendanceTracker';
 import type { Submission } from '../types';
 
 export const DashboardPage: React.FC = () => {
@@ -218,6 +219,9 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {/* Daily Academic Attendance & Streak Tracker */}
+      <AttendanceTracker submissions={submissions} />
 
       {/* Subjects Below 70 Alert */}
       {belowSeventy.length > 0 && (

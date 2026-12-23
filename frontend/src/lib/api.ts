@@ -225,4 +225,86 @@ export const backendApi = {
       }>;
     }>('/api/admin/llm-usage');
   },
+
+  generateSmartQuiz(payload: {
+    subject_id: string;
+    chapter_id: string;
+    semester?: string | null;
+    question_count: 5 | 10 | 15 | 20;
+    difficulty: 'easy' | 'medium' | 'hard';
+    timer_minutes?: number | null;
+  }) {
+    return requestJson<{
+      quiz_id: string;
+      subject_name: string;
+      chapter_name: string;
+      difficulty: 'easy' | 'medium' | 'hard';
+      timer_minutes: number | null;
+      source_type: 'textbook' | 'llm' | 'hybrid';
+      total_questions: number;
+      questions: Array<{ id: string; question: string; options: string[] }>;
+    }>('/api/quiz/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  submitSmartQuiz(
+    quizId: string,
+    payload: { responses: Record<string, number | null>; time_taken_seconds: number }
+  ) {
+    return requestJson<{
+      quiz_id: string;
+      subject_name: string;
+      chapter_name: string;
+      difficulty: string;
+      time_taken_seconds: number;
+      completed_at: string;
+      total_questions: number;
+      correct_count: number;
+      incorrect_count: number;
+      unanswered_count: number;
+      score: number;
+      percentage: number;
+      performance_status: string;
+      breakdown: Array<{
+        id: string;
+        question: string;
+        options: string[];
+        selected_option_index: number | null;
+        correct_option_index: number;
+        status: 'correct' | 'incorrect' | 'unanswered';
+        marks: number;
+        explanation: string;
+      }>;
+    }>(`/api/quiz/${quizId}/submit`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getQuizHistory() {
+    return requestJson<
+      Array<{
+        id: string;
+        subject_id: string | null;
+        chapter_id: string | null;
+        subject_name: string | null;
+        chapter_name: string | null;
+        semester: string | null;
+        difficulty: string;
+        question_count: number;
+        source_type: string;
+        score: number;
+        total_questions: number;
+        correct_count: number;
+        incorrect_count: number;
+        unanswered_count: number;
+        percentage: number;
+        time_taken_seconds: number;
+        performance_status: string;
+        completed_at: string | null;
+      }>
+    >('/api/quiz/history');
+  },
 };
