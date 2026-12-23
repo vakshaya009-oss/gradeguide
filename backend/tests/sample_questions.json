@@ -1,0 +1,122 @@
+{
+  "description": "Real textbook-style sample rubrics for standalone deterministic evaluation engine verification. These are NOT stored as fake student results.",
+  "rubrics": [
+    {
+      "question_id": "q-bio-1",
+      "question_number": "1",
+      "question_text": "Define photosynthesis and list its essential inputs and outputs.",
+      "reference_answer": "Photosynthesis is the process by which green plants prepare glucose using carbon dioxide and water in the presence of sunlight and chlorophyll, releasing oxygen as a by-product.",
+      "textbook_excerpt": "Chapter 1: Nutrition in Plants, p. 12 — Green plants synthesize food through photosynthesis using CO2, H2O, sunlight, and chlorophyll.",
+      "chapter_reference": "Chapter 1: Nutrition in Plants",
+      "textbook_page_reference": "pp. 12–13",
+      "max_marks": 5.0,
+      "marking_rules": {
+        "fuzzy_threshold": 0.84,
+        "min_ocr_confidence_threshold": 0.65,
+        "allow_partial_marks": true,
+        "partial_match_ratio": 0.5,
+        "min_word_count": 4,
+        "ambiguity_margin": 0.12
+      },
+      "concepts": [
+        {
+          "id": "c-bio-1a",
+          "concept_label": "Light energy & chlorophyll",
+          "expected_keywords": ["sunlight", "chlorophyll"],
+          "accepted_synonyms": {
+            "sunlight": ["solar energy", "light energy"],
+            "chlorophyll": ["green pigment"]
+          },
+          "incorrect_indicators": ["occurs only at night", "uses moonlight"],
+          "marks_allocated": 1.5,
+          "missing_deduction": 0.0,
+          "incorrect_deduction": 0.5,
+          "is_mandatory": true,
+          "match_mode": "all",
+          "order_index": 0
+        },
+        {
+          "id": "c-bio-1b",
+          "concept_label": "Raw materials (CO2 and water)",
+          "expected_keywords": ["carbon dioxide", "water"],
+          "accepted_synonyms": {
+            "carbon dioxide": ["co2"],
+            "water": ["h2o"]
+          },
+          "incorrect_indicators": ["uses oxygen as raw material"],
+          "marks_allocated": 1.5,
+          "missing_deduction": 0.0,
+          "incorrect_deduction": 0.5,
+          "is_mandatory": false,
+          "match_mode": "all",
+          "order_index": 1
+        },
+        {
+          "id": "c-bio-1c",
+          "concept_label": "Products (glucose and oxygen)",
+          "expected_keywords": ["glucose", "oxygen"],
+          "accepted_synonyms": {
+            "glucose": ["starch", "carbohydrate", "sugar"],
+            "oxygen": ["o2"]
+          },
+          "incorrect_indicators": ["releases carbon dioxide only"],
+          "marks_allocated": 2.0,
+          "missing_deduction": 0.0,
+          "incorrect_deduction": 0.5,
+          "is_mandatory": false,
+          "match_mode": "all",
+          "order_index": 2
+        }
+      ]
+    },
+    {
+      "question_id": "q-phy-2",
+      "question_number": "2(a)",
+      "question_text": "State Newton's Second Law of Motion and write its mathematical relation.",
+      "reference_answer": "The rate of change of momentum of an object is directly proportional to the applied unbalanced force and takes place in the direction of the force. Mathematically, F = m * a.",
+      "chapter_reference": "Chapter 9: Force and Laws of Motion",
+      "textbook_page_reference": "p. 119",
+      "max_marks": 4.0,
+      "marking_rules": {
+        "fuzzy_threshold": 0.85,
+        "min_ocr_confidence_threshold": 0.70,
+        "allow_partial_marks": true,
+        "partial_match_ratio": 0.5,
+        "min_word_count": 3
+      },
+      "concepts": [
+        {
+          "id": "c-phy-2a",
+          "concept_label": "Rate of change of momentum",
+          "expected_keywords": ["rate of change of momentum", "force"],
+          "accepted_synonyms": {
+            "rate of change of momentum": ["change in momentum per unit time"]
+          },
+          "incorrect_indicators": ["inversely proportional to force"],
+          "marks_allocated": 2.0,
+          "missing_deduction": 0.5,
+          "incorrect_deduction": 1.0,
+          "is_mandatory": true,
+          "match_mode": "all",
+          "order_index": 0
+        },
+        {
+          "id": "c-phy-2b",
+          "concept_label": "Proportionality and formula F = ma",
+          "expected_keywords": ["proportional", "mass", "acceleration"],
+          "accepted_synonyms": {
+            "proportional": ["directly proportional"]
+          },
+          "incorrect_indicators": ["force equals mass divided by acceleration"],
+          "marks_allocated": 2.0,
+          "missing_deduction": 0.0,
+          "incorrect_deduction": 0.5,
+          "is_mandatory": false,
+          "match_mode": "threshold",
+          "min_keyword_matches": 2,
+          "order_index": 1
+        }
+      ]
+    }
+  ]
+}

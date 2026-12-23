@@ -1,0 +1,30 @@
+# ============================================================================
+# Python Backend Dependencies
+# Textbook-Based Rule-Driven Answer Evaluation Engine
+# ============================================================================
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-dotenv==1.0.1
+
+# Supabase client (DB + Storage)
+supabase==2.11.0
+httpx==0.28.1
+
+# PDF textbook extraction
+pypdf==5.1.0
+pdfplumber==0.11.4
+
+# OCR & image preprocessing (handwritten answer extraction)
+Pillow==11.1.0
+pytesseract==0.3.13
+pypdfium2==4.30.1
+
+# Optional: Gemini API ONLY for the academic doubt-solving chatbot
+# (NEVER imported or used by the evaluation engine)
+google-genai==0.8.0
+
+# Testing
+pytest==8.3.4

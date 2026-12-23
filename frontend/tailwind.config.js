@@ -1,0 +1,28 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        serif: ['Newsreader', 'Georgia', 'serif'],
+      },
+      colors: {
+        ink: {
+          50: '#f6f7f9',
+          100: '#eceef2',
+          200: '#d5dae2',
+          300: '#b1b9c8',
+          400: '#8793aa',
+          500: '#687690',
+          600: '#535f77',
+          700: '#444d61',
+          800: '#3b4252',
+          900: '#1f2532',
+          950: '#111620',
+        },
+      },
+    },
+  },
+  plugins: [],
+};
