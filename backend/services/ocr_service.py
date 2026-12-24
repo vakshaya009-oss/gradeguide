@@ -64,9 +64,48 @@ def _preprocess_image(image: Image.Image) -> Image.Image:
     return sharpened
 
 
+def _gemini_vision_ocr(image_bytes: bytes, page_number: int = 1) -> OCRPageResult:
+    """Fallback OCR transcription using Gemini Vision when Tesseract is unavailable.
+
+    Strictly transcribes visible text verbatim. NEVER grades or alters answers.
+    """
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise OCRUnavailableError(
+            "Tesseract OCR binary is not installed and GEMINI_API_KEY is not configured for OCR fallback."
+        )
+
+    from google import genai  # type: ignore
+    from google.genai import types  # type: ignore
+
+    client = genai.Client(api_key=settings.gemini_api_key)
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=[
+            types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
+            (
+                "Transcribe ALL handwritten or printed text in this student answer sheet image verbatim. "
+                "Preserve question numbers (e.g. Q1, 1., 2a.) and line breaks. "
+                "Do NOT correct spelling, do NOT add missing words, and do NOT grade or explain anything."
+            ),
+        ],
+    )
+    text = (response.text or "").strip()
+    words = [
+        OCRWord(text=w, confidence=0.88, page=page_number, line_num=idx + 1)
+        for idx, line in enumerate(text.splitlines())
+        for w in line.split()
+    ]
+    return OCRPageResult(text=text, average_confidence=0.88 if text else 0.0, words=words)
+
+
 def run_ocr_on_image_bytes(image_bytes: bytes, page_number: int = 1) -> OCRPageResult:
-    """Run Tesseract OCR on a single image byte payload and extract word-level confidences."""
-    pytesseract = _configure_tesseract()
+    """Run Tesseract OCR on a single image, falling back to Gemini Vision if Tesseract is missing."""
+    try:
+        pytesseract = _configure_tesseract()
+    except OCRUnavailableError:
+        return _gemini_vision_ocr(image_bytes, page_number=page_number)
+
     with Image.open(io.BytesIO(image_bytes)) as img:
         processed = _preprocess_image(img.convert("RGB"))
 
@@ -141,12 +180,53 @@ def run_ocr_on_file(
     mime_type: str,
     starting_page_number: int = 1,
 ) -> list[OCRPageResult]:
-    """Dispatch OCR by MIME type (image or PDF answer sheet)."""
+    """Dispatch OCR by MIME type: digital PDF text first, then image/scanned OCR fallback."""
     mime = (mime_type or "").lower()
     if mime == "application/pdf":
+        # 1. Try direct embedded text extraction for digital PDFs (fast, exact, no OCR needed)
+        extracted_pages: list[str] = []
+        try:
+            from pypdf import PdfReader  # type: ignore
+
+            reader = PdfReader(io.BytesIO(file_bytes))
+            for page in reader.pages:
+                extracted_pages.append((page.extract_text() or "").strip())
+        except Exception:
+            extracted_pages = []
+
+        if extracted_pages and all(len(t) >= 15 for t in extracted_pages):
+            return [
+                OCRPageResult(
+                    text=text,
+                    average_confidence=0.99,
+                    words=[
+                        OCRWord(text=w, confidence=0.99, page=starting_page_number + idx, line_num=l_idx + 1)
+                        for l_idx, line in enumerate(text.splitlines())
+                        for w in line.split()
+                    ],
+                )
+                for idx, text in enumerate(extracted_pages)
+            ]
+
+        # 2. Scanned PDF (or mixed): render pages and run OCR (Tesseract or Gemini Vision fallback)
         page_images = render_pdf_pages_to_images(file_bytes)
-        return [
-            run_ocr_on_image_bytes(img_bytes, page_number=starting_page_number + idx)
-            for idx, img_bytes in enumerate(page_images)
-        ]
+        results: list[OCRPageResult] = []
+        for idx, img_bytes in enumerate(page_images):
+            embedded = extracted_pages[idx] if idx < len(extracted_pages) else ""
+            if len(embedded) >= 15:
+                results.append(
+                    OCRPageResult(
+                        text=embedded,
+                        average_confidence=0.99,
+                        words=[
+                            OCRWord(text=w, confidence=0.99, page=starting_page_number + idx, line_num=l_idx + 1)
+                            for l_idx, line in enumerate(embedded.splitlines())
+                            for w in line.split()
+                        ],
+                    )
+                )
+            else:
+                results.append(run_ocr_on_image_bytes(img_bytes, page_number=starting_page_number + idx))
+        return results
+
     return [run_ocr_on_image_bytes(file_bytes, page_number=starting_page_number)]
