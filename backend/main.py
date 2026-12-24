@@ -1090,3 +1090,132 @@ def quiz_history(user: dict = Depends(require_auth)) -> list[dict]:
         .execute()
     )
     return res.data or []
+
+
+@app.post("/api/submissions/{submission_id}/smart-check")
+def smart_check_submission(
+    submission_id: str,
+    user: dict = Depends(require_auth),
+) -> dict:
+    """Optional AI-assisted check that evaluates ONLY the answers the student actually wrote.
+
+    - Strictly separate from deterministic exam grading (`backend/engine/`).
+    - Checks conceptual correctness via Gemini and provides textbook-based correct answers.
+    """
+    import json
+    import re
+    from google import genai  # type: ignore
+    from google.genai import types  # type: ignore
+    from services.llm_fallback import log_llm_event
+
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="GEMINI_API_KEY is not configured. Add it in environment variables to use Smart Check.",
+        )
+
+    sb = get_supabase_admin()
+    sub_res = (
+        sb.table("submissions")
+        .select("id, student_id, subject_id, exam_id, raw_ocr_text")
+        .eq("id", submission_id)
+        .maybe_single()
+        .execute()
+    )
+    sub = sub_res.data
+    if not sub:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+    if sub["student_id"] != user["id"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Access denied.")
+
+    ocr_text = (sub.get("raw_ocr_text") or "").strip()
+    if not ocr_text:
+        raise HTTPException(
+            status_code=400,
+            detail="No extracted text found yet. Click 'Extract Text (OCR Only)' first.",
+        )
+
+    # Fetch textbook / reference answers for grounding
+    ref_excerpts: list[str] = []
+    if sub.get("exam_id"):
+        q_res = (
+            sb.table("exam_questions")
+            .select("question_number, question_text, reference_answer")
+            .eq("exam_id", sub["exam_id"])
+            .limit(10)
+            .execute()
+        )
+        for q in (q_res.data or []):
+            if q.get("reference_answer"):
+                ref_excerpts.append(
+                    f"[{q['question_number']}] {q['question_text']}\nReference: {q['reference_answer'][:600]}"
+                )
+    if sub.get("subject_id"):
+        tbs = sb.table("textbooks").select("id").eq("subject_id", sub["subject_id"]).limit(3).execute()
+        tb_ids = [t["id"] for t in (tbs.data or [])]
+        if tb_ids:
+            pgs = (
+                sb.table("textbook_pages")
+                .select("page_number, content")
+                .in_("textbook_id", tb_ids)
+                .limit(5)
+                .execute()
+            )
+            for p in (pgs.data or []):
+                if p.get("content"):
+                    ref_excerpts.append(f"[Textbook p.{p['page_number']}] {p['content'][:700]}")
+
+    has_tb = bool(ref_excerpts)
+    tb_block = (
+        "\n\n".join(ref_excerpts)[:9000]
+        if has_tb
+        else "No textbook reference material found; use accurate academic knowledge."
+    )
+
+    prompt = (
+        "You are checking a student's written answer sheet.\n"
+        "IMPORTANT: Evaluate ONLY the answers that actually appear in STUDENT ANSWER TEXT below.\n"
+        "Do NOT add extra unanswered exam questions.\n"
+        "For each written answer, check factual/conceptual correctness and provide the correct answer "
+        "based on the TEXTBOOK / REFERENCE MATERIAL when relevant (otherwise accurate academic knowledge).\n\n"
+        f"STUDENT ANSWER TEXT:\n{ocr_text[:6000]}\n\n"
+        f"TEXTBOOK / REFERENCE MATERIAL:\n{tb_block}\n\n"
+        "Return ONLY a valid JSON array where each item has:\n"
+        '- "label": string (e.g. "1", "2", "Q1")\n'
+        '- "student_answer": string (exact written answer)\n'
+        '- "status": "correct" | "partial" | "incorrect"\n'
+        '- "highlight_color": "green" | "yellow" | "red"\n'
+        '- "correct_answer": string (concise textbook-based correct answer)\n'
+        '- "explanation": string (1-2 sentence explanation of why it is correct/partial/incorrect)\n'
+        '- "answer_source": "textbook" | "llm" | "hybrid"\n'
+    )
+
+    try:
+        client = genai.Client(api_key=settings.gemini_api_key)
+        resp = client.models.generate_content(
+            model=settings.gemini_model,
+            contents=prompt,
+            config=types.GenerateContentConfig(temperature=0.2),
+        )
+        raw = (resp.text or "").strip()
+        if raw.startswith("```"):
+            raw = re.sub(r"^```(?:json)?\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw)
+        try:
+            items = json.loads(raw)
+        except json.JSONDecodeError:
+            m = re.search(r"\[.*\]", raw, flags=re.DOTALL)
+            items = json.loads(m.group(0)) if m else []
+        if not isinstance(items, list):
+            items = []
+        log_llm_event("smart_check", "ok", "hybrid" if has_tb else "llm", f"items={len(items)}", user["id"])
+    except Exception as exc:
+        log_llm_event("smart_check", "error", "hybrid" if has_tb else "llm", str(exc), user["id"])
+        raise HTTPException(status_code=502, detail=f"Smart Check failed: {exc}") from exc
+
+    return {
+        "submission_id": submission_id,
+        "items": items,
+        "has_textbook_context": has_tb,
+    }

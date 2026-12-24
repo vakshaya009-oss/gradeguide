@@ -8,6 +8,7 @@ import {
   ListChecks,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   XCircle,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -30,6 +31,18 @@ export const ResultPage: React.FC = () => {
   const [retrying, setRetrying] = useState(false);
   const [extractingOcr, setExtractingOcr] = useState(false);
   const [ocrMessage, setOcrMessage] = useState<string | null>(null);
+  const [smartChecking, setSmartChecking] = useState(false);
+  const [smartResults, setSmartResults] = useState<
+    Array<{
+      label: string;
+      student_answer: string;
+      status: 'correct' | 'partial' | 'incorrect';
+      highlight_color: 'green' | 'yellow' | 'red';
+      correct_answer: string;
+      explanation: string;
+      answer_source: 'textbook' | 'llm' | 'hybrid';
+    }> | null
+  >(null);
 
   const loadData = async () => {
     if (!supabase || !submissionId) {
@@ -134,14 +147,95 @@ export const ResultPage: React.FC = () => {
           <button
             type="button"
             onClick={handleRerunEvaluation}
-            disabled={retrying || extractingOcr}
+            disabled={retrying || extractingOcr || smartChecking}
             className="btn-secondary"
           >
             <RefreshCw className={`h-4 w-4 ${retrying ? 'animate-spin' : ''}`} />
             Re-run Rule Engine
           </button>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!submissionId) return;
+              setSmartChecking(true);
+              setError(null);
+              try {
+                const res = await backendApi.smartCheckSubmission(submissionId);
+                setSmartResults(res.items || []);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Smart Check failed.');
+              } finally {
+                setSmartChecking(false);
+              }
+            }}
+            disabled={smartChecking || retrying || extractingOcr}
+            className="btn-primary"
+          >
+            <Sparkles className={`h-4 w-4 ${smartChecking ? 'animate-pulse' : ''}`} />
+            {smartChecking ? 'Checking...' : 'Smart Check (Written Only)'}
+          </button>
         </div>
       </div>
+
+      {smartResults && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink-900">
+              AI-Assisted Check — Written Answers Only ({smartResults.length})
+            </h2>
+            <span className="text-[11px] font-medium text-ink-500">
+              Optional check · Official marks remain rule-based
+            </span>
+          </div>
+          {smartResults.length === 0 ? (
+            <div className="card p-4 text-sm text-ink-600">
+              No written answers were detected in the extracted text.
+            </div>
+          ) : (
+            smartResults.map((item, idx) => (
+              <div
+                key={`${item.label}-${idx}`}
+                className={`rounded-xl border p-4 ${cardBorderByHighlight[item.highlight_color] || 'border-ink-200 bg-white'}`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-ink-900 px-2 py-0.5 text-xs font-bold text-white">
+                    {item.label}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                      item.highlight_color === 'green'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : item.highlight_color === 'yellow'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {item.status}
+                  </span>
+                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-ink-600">
+                    Source: {item.answer_source}
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <div className="rounded-lg border border-ink-200 bg-white p-3">
+                    <p className="text-[11px] font-bold uppercase text-ink-500">Student Answer</p>
+                    <p className="mt-1 text-sm text-ink-900">{item.student_answer}</p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                    <p className="text-[11px] font-bold uppercase text-emerald-800">
+                      Correct Answer ({item.answer_source})
+                    </p>
+                    <p className="mt-1 text-sm text-emerald-950">{item.correct_answer}</p>
+                  </div>
+                </div>
+                <p className="mt-2.5 text-xs text-ink-700">
+                  <strong>Explanation:</strong> {item.explanation}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      )}
 
       {/* Summary Header Card */}
       <div className="card p-6">

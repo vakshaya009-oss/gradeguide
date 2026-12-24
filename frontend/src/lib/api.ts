@@ -307,4 +307,22 @@ export const backendApi = {
       }>
     >('/api/quiz/history');
   },
+
+  smartCheckSubmission(submissionId: string) {
+    return requestJson<{
+      submission_id: string;
+      has_textbook_context: boolean;
+      items: Array<{
+        label: string;
+        student_answer: string;
+        status: 'correct' | 'partial' | 'incorrect';
+        highlight_color: 'green' | 'yellow' | 'red';
+        correct_answer: string;
+        explanation: string;
+        answer_source: 'textbook' | 'llm' | 'hybrid';
+      }>;
+    }>(`/api/submissions/${submissionId}/smart-check`, {
+      method: 'POST',
+    });
+  },
 };
