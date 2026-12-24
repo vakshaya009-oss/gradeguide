@@ -1118,7 +1118,7 @@ def smart_check_submission(
     sb = get_supabase_admin()
     sub_res = (
         sb.table("submissions")
-        .select("id, student_id, subject_id, exam_id, raw_ocr_text")
+        .select("id, student_id, subject_id, examination_id, combined_ocr_text")
         .eq("id", submission_id)
         .maybe_single()
         .execute()
@@ -1129,7 +1129,7 @@ def smart_check_submission(
     if sub["student_id"] != user["id"] and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Access denied.")
 
-    ocr_text = (sub.get("raw_ocr_text") or "").strip()
+    ocr_text = (sub.get("combined_ocr_text") or "").strip()
     if not ocr_text:
         raise HTTPException(
             status_code=400,
@@ -1138,11 +1138,11 @@ def smart_check_submission(
 
     # Fetch textbook / reference answers for grounding
     ref_excerpts: list[str] = []
-    if sub.get("exam_id"):
+    if sub.get("examination_id"):
         q_res = (
             sb.table("exam_questions")
             .select("question_number, question_text, reference_answer")
-            .eq("exam_id", sub["exam_id"])
+            .eq("examination_id", sub["examination_id"])
             .limit(10)
             .execute()
         )
