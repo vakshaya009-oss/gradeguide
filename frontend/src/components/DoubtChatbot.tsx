@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { MessageSquareText, Send, ShieldAlert, X } from 'lucide-react';
+import { Send, X } from 'lucide-react';
 import { backendApi } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
