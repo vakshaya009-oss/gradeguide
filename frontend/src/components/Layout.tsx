@@ -29,7 +29,7 @@ export const Layout: React.FC = () => {
 
   const handleLogout = async () => {
     await signOut();
-    navigate('/auth');
+    navigate('/auth', { replace: true });
   };
 
   return (
