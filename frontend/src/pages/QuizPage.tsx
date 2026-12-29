@@ -393,14 +393,21 @@ export const QuizPage: React.FC = () => {
 
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-ink-900">
-            <Sparkles className="h-6 w-6 text-violet-600" />
-            Practice
-          </h1>
-          <p className="mt-1 text-sm text-ink-500">
-            Chapter-wise MCQ practice and subject model papers from your uploaded curriculum.
-          </p>
+        <div className="flex items-center gap-3">
+          <img
+            src="/practice-helper.jpg"
+            alt="Focused study buddy"
+            className="h-14 w-20 shrink-0 rounded-2xl border border-violet-200/80 bg-white object-cover shadow-sm"
+          />
+          <div>
+            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-ink-900">
+              <Sparkles className="h-6 w-6 text-violet-600" />
+              Practice
+            </h1>
+            <p className="mt-1 text-sm text-ink-500">
+              Chapter-wise MCQ practice and subject model papers from your uploaded curriculum.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
