@@ -92,13 +92,13 @@
 }
 
 .am-page-turn-overlay {
-  animation: am-book-fade 1400ms ease-in-out forwards;
+  animation: am-book-fade 2000ms ease-in-out forwards;
 }
 
 .am-page-turn-leaf {
   transform-origin: left center;
   transform-style: preserve-3d;
-  animation: am-book-turn 1200ms cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
+  animation: am-book-turn 1800ms cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -9,51 +9,17 @@ interface PageTurnTransitionProps {
   onComplete: () => void;
 }
 
-/** Play a soft, realistic multi-stage book page-turn rustle using the Web Audio API. */
+/** Play the custom page-turn audio file (falling back gracefully if blocked). */
 export function playPageTurnSound() {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const duration = 1.65;
-    const bufferSize = Math.floor(ctx.sampleRate * duration);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-
-    // Two gentle waves mimicking lifting a page and smoothing it down
-    for (let i = 0; i < bufferSize; i++) {
-      const t = i / bufferSize;
-      const lift = Math.exp(-Math.pow((t - 0.25) / 0.18, 2));
-      const settle = Math.exp(-Math.pow((t - 0.68) / 0.2, 2)) * 0.75;
-      const envelope = lift + settle;
-      data[i] = (Math.random() * 2 - 1) * envelope * 0.24;
-    }
-
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(950, ctx.currentTime);
-    filter.frequency.linearRampToValueAtTime(2200, ctx.currentTime + 0.45);
-    filter.frequency.linearRampToValueAtTime(1400, ctx.currentTime + 1.05);
-    filter.frequency.exponentialRampToValueAtTime(2600, ctx.currentTime + duration);
-    filter.Q.value = 0.85;
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.001, ctx.currentTime);
-    gain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 0.14);
-    gain.gain.linearRampToValueAtTime(0.24, ctx.currentTime + 1.15);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    noise.start();
-    noise.stop(ctx.currentTime + duration);
-    window.setTimeout(() => ctx.close().catch(() => {}), 1850);
+    const audio = new Audio('/page-turn.mp4');
+    audio.volume = 0.7;
+    audio.currentTime = 0;
+    audio.play().catch(() => {
+      // Ignore autoplay restriction errors
+    });
   } catch {
-    // Ignore audio errors caused by browser autoplay restrictions
+    // Ignore audio errors
   }
 }
 
@@ -75,7 +41,7 @@ export const PageTurnTransition: React.FC<PageTurnTransitionProps> = ({
       playPageTurnSound();
     }
 
-    const delay = reducedMotion || systemReduced ? 180 : 1400;
+    const delay = reducedMotion || systemReduced ? 150 : 2000;
     const timer = window.setTimeout(onComplete, delay);
     return () => window.clearTimeout(timer);
   }, [active, soundEnabled, reducedMotion, onComplete]);

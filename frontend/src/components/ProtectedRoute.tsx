@@ -9,8 +9,8 @@ export const ProtectedRoute: React.FC<{
   const { user, profile, loading, configured } = useAuth();
 
   if (!configured) {
-    // Allow browsing UI structure & setup instructions when Supabase credentials aren't added yet
-    return <>{children}</>;
+    // Require authentication even if environment variables are missing on deployment
+    return <Navigate to="/auth" replace />;
   }
 
   if (loading) {
