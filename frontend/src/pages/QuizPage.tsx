@@ -3,13 +3,11 @@ import {
   AlertCircle,
   BarChart3,
   BookOpen,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
   FileText,
-  HelpCircle,
   Loader2,
   Play,
   RotateCcw,
@@ -18,7 +16,6 @@ import {
   Trophy,
   Volume2,
   VolumeX,
-  XCircle,
 } from 'lucide-react';
 import {
   Bar,
@@ -663,34 +660,66 @@ export const QuizPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {modelPapers.map((paper) => (
-                    <div
-                      key={paper.id}
-                      className="flex flex-col justify-between rounded-2xl border border-violet-200/80 bg-white p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md"
-                    >
-                      <div>
-                        <span className="inline-flex rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
-                          {paper.exam_code || 'Model Paper'}
-                        </span>
-                        <h3 className="mt-2 text-sm font-semibold text-ink-900">{paper.title}</h3>
-                        <p className="mt-1 text-xs text-ink-500">
-                          {paper.exam_date
-                            ? new Date(paper.exam_date).toLocaleDateString()
-                            : 'Date unassigned'}
-                          {paper.total_marks ? ` · ${paper.total_marks} marks` : ''}
-                        </p>
+                <div className="grid gap-4 md:grid-cols-3">
+                  {[0, 1, 2].map((slotIdx) => {
+                    const paper = modelPapers[slotIdx];
+                    const selectedSubject = subjects.find((s) => s.id === subjectId);
+                    const subjName = selectedSubject?.name || 'Subject';
+                    const chA = filteredChapters[slotIdx % Math.max(1, filteredChapters.length)]?.title || `${subjName} Core Concepts`;
+                    const chB = filteredChapters[(slotIdx + 1) % Math.max(1, filteredChapters.length)]?.title || `${subjName} Applications`;
+                    const label = paper ? (paper.exam_code || `Paper ${slotIdx + 1}`) : `Model Paper ${slotIdx + 1}`;
+                    const title = paper ? paper.title : `${subjName} — Practice Set ${slotIdx + 1}`;
+                    return (
+                      <div
+                        key={paper ? paper.id : `model-slot-${slotIdx}`}
+                        className="flex flex-col justify-between rounded-2xl border border-violet-200/80 bg-white p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
+                              {label}
+                            </span>
+                            <span className="text-[11px] font-medium text-ink-500">
+                              {paper?.total_marks ? `${paper.total_marks} marks` : '2M & 5M Pattern'}
+                            </span>
+                          </div>
+                          <h3 className="mt-2 text-sm font-semibold text-ink-900">{title}</h3>
+
+                          <div className="mt-3 space-y-2.5 text-xs text-ink-700">
+                            <div className="rounded-xl bg-violet-50/70 p-2.5">
+                              <p className="font-semibold text-violet-900">Part A · 2-Mark Questions (5)</p>
+                              <ul className="mt-1 list-inside list-disc space-y-1">
+                                <li>Define the key terms in <strong>{chA}</strong>.</li>
+                                <li>State two important properties of <strong>{chB}</strong>.</li>
+                                <li>List two real-world uses of <strong>{chA}</strong>.</li>
+                                <li>Write the core formula or rule for <strong>{chB}</strong>.</li>
+                                <li>Give one concise example from <strong>{chA}</strong>.</li>
+                              </ul>
+                            </div>
+                            <div className="rounded-xl bg-cyan-50/70 p-2.5">
+                              <p className="font-semibold text-cyan-900">Part B · 5-Mark Questions (5)</p>
+                              <ul className="mt-1 list-inside list-disc space-y-1">
+                                <li>Explain the main principles of <strong>{chA}</strong> with an example.</li>
+                                <li>Compare and apply concepts from <strong>{chB}</strong> in a real scenario.</li>
+                                <li>Derive or outline the step-by-step method used in <strong>{chA}</strong>.</li>
+                                <li>Discuss advantages and limitations of <strong>{chB}</strong>.</li>
+                                <li>Solve a structured problem combining <strong>{chA}</strong> and <strong>{chB}</strong>.</li>
+                              </ul>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Link
+                            to="/submit"
+                            className="btn-primary flex-1 py-1.5 text-xs"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" /> Check Answers
+                          </Link>
+                        </div>
                       </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <Link
-                          to="/submit"
-                          className="btn-primary flex-1 py-1.5 text-xs"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" /> Attempt Paper
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -950,10 +979,13 @@ export const QuizPage: React.FC = () => {
                             : 'bg-amber-100 text-amber-800'
                       }`}
                     >
-                      {item.status === 'correct' && <CheckCircle2 className="h-3.5 w-3.5" />}
-                      {item.status === 'incorrect' && <XCircle className="h-3.5 w-3.5" />}
-                      {item.status === 'unanswered' && <HelpCircle className="h-3.5 w-3.5" />}
-                      {item.status}
+                      {item.status === 'correct' && <span aria-hidden="true">🌟</span>}
+                      {item.status === 'incorrect' && <span aria-hidden="true">💡</span>}
+                      {item.status === 'unanswered' && <span aria-hidden="true">🌱</span>}
+                      <span className="font-bold">
+                        {item.status === 'correct' ? '5/5' : item.status === 'incorrect' ? '1/5' : '0/5'}
+                      </span>
+                      · {item.status}
                     </span>
                   </div>
 

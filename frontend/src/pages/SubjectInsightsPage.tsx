@@ -276,12 +276,13 @@ export const SubjectInsightsPage: React.FC = () => {
                     <td className="px-5 py-3 font-semibold text-ink-900">{s.average}%</td>
                     <td className="px-5 py-3">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           s.average < 70
                             ? 'bg-rose-100 text-rose-800'
                             : 'bg-emerald-100 text-emerald-800'
                         }`}
                       >
+                        <span aria-hidden="true">{s.average < 70 ? '🌱' : '🌟'}</span>
                         {s.average < 70 ? 'Needs Practice' : 'On Track'}
                       </span>
                     </td>

@@ -43,7 +43,7 @@ export const Layout: React.FC = () => {
             </div>
             <div>
               <p className="text-sm font-bold leading-tight text-ink-900">AcadMetrics</p>
-              <p className="text-[11px] font-medium text-violet-600">Rule-Driven Evaluator</p>
+              <p className="text-[11px] font-medium text-violet-600">Learn · Practice · Get Ready</p>
             </div>
           </div>
 

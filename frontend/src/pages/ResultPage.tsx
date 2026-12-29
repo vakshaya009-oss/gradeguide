@@ -24,19 +24,20 @@ const cardBorderByHighlight: Record<HighlightColor, string> = {
 
 function getFriendlyAccuracyIndicator(marksAwarded: number, maxMarks: number, highlight: HighlightColor) {
   const ratio = maxMarks > 0 ? marksAwarded / maxMarks : 0;
+  const ratingOutOf5 = Math.max(0, Math.min(5, Math.round(ratio * 5)));
   if (highlight === 'green' || ratio >= 0.9) {
-    return { emoji: '🌟', label: 'Excellent accuracy', className: 'bg-emerald-100 text-emerald-900 border-emerald-200' };
+    return { emoji: '🌟', rating: `${Math.max(ratingOutOf5, 5)}/5`, label: 'Excellent accuracy', className: 'bg-emerald-100 text-emerald-900 border-emerald-200' };
   }
   if (ratio >= 0.7) {
-    return { emoji: '😊', label: 'Good understanding', className: 'bg-teal-100 text-teal-900 border-teal-200' };
+    return { emoji: '😊', rating: `${Math.max(ratingOutOf5, 4)}/5`, label: 'Good understanding', className: 'bg-teal-100 text-teal-900 border-teal-200' };
   }
   if (highlight === 'yellow' || ratio >= 0.45) {
-    return { emoji: '👍', label: 'Almost there', className: 'bg-amber-100 text-amber-900 border-amber-200' };
+    return { emoji: '👍', rating: `${ratingOutOf5 || 3}/5`, label: 'Almost there', className: 'bg-amber-100 text-amber-900 border-amber-200' };
   }
   if (ratio > 0) {
-    return { emoji: '🌱', label: 'Keep practising', className: 'bg-orange-100 text-orange-900 border-orange-200' };
+    return { emoji: '🌱', rating: `${ratingOutOf5 || 2}/5`, label: 'Keep practising', className: 'bg-orange-100 text-orange-900 border-orange-200' };
   }
-  return { emoji: '💡', label: 'Needs improvement', className: 'bg-rose-100 text-rose-900 border-rose-200' };
+  return { emoji: '💡', rating: '1/5', label: 'Needs improvement', className: 'bg-rose-100 text-rose-900 border-rose-200' };
 }
 
 export const ResultPage: React.FC = () => {
@@ -227,6 +228,11 @@ export const ResultPage: React.FC = () => {
                           : 'bg-red-100 text-red-800'
                     }`}
                   >
+                    {item.highlight_color === 'green'
+                      ? '🌟 5/5 · '
+                      : item.highlight_color === 'yellow'
+                        ? '👍 3/5 · '
+                        : '💡 1/5 · '}
                     {item.status}
                   </span>
                   <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-ink-600">
@@ -412,7 +418,8 @@ export const ResultPage: React.FC = () => {
                       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${indicator.className}`}
                     >
                       <span aria-hidden="true">{indicator.emoji}</span>
-                      {indicator.label}
+                      <span className="font-bold">{indicator.rating}</span>
+                      <span>· {indicator.label}</span>
                     </span>
                     {r.ocr_confidence !== null && (
                       <span className="text-xs text-ink-600">

@@ -13,6 +13,30 @@ interface ChatBubble {
   source_label?: string;
 }
 
+const DoraMiniAvatar: React.FC<{ className?: string }> = ({ className = 'h-7 w-7' }) => (
+  <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+    <circle cx="32" cy="32" r="30" fill="#fde68a" />
+    {/* Bob hair */}
+    <path d="M12 31C12 16 20 10 32 10s20 6 20 21c0 7-3 12-5 14-1-8-3-12-3-12H20s-2 4-3 12c-2-2-5-7-5-14z" fill="#451a03" />
+    {/* Face */}
+    <circle cx="32" cy="31" r="14" fill="#f6c79c" />
+    {/* Bangs */}
+    <path d="M18 26c3-7 8-10 14-10s11 3 14 10c-4-2-9-3-14-3s-10 1-14 3z" fill="#451a03" />
+    {/* Eyes */}
+    <circle cx="26.5" cy="30" r="3.2" fill="#1f2937" />
+    <circle cx="37.5" cy="30" r="3.2" fill="#1f2937" />
+    <circle cx="27.5" cy="29" r="1" fill="#ffffff" />
+    <circle cx="38.5" cy="29" r="1" fill="#ffffff" />
+    {/* Rosy cheeks */}
+    <ellipse cx="22.5" cy="34.5" rx="2.3" ry="1.4" fill="#fda4af" opacity="0.8" />
+    <ellipse cx="41.5" cy="34.5" rx="2.3" ry="1.4" fill="#fda4af" opacity="0.8" />
+    {/* Smile */}
+    <path d="M27.5 36.5c2.2 2.4 6.8 2.4 9 0" fill="none" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" />
+    {/* Pink t-shirt collar */}
+    <path d="M19 47c4-3 8-4 13-4s9 1 13 4c-3 5-8 8-13 8s-10-3-13-8z" fill="#ec4899" />
+  </svg>
+);
+
 export const DoubtChatbot: React.FC = () => {
   const { user, configured } = useAuth();
   const [open, setOpen] = useState(false);
@@ -85,35 +109,31 @@ export const DoubtChatbot: React.FC = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-ink-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-ink-800"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet-600 to-cyan-500 px-3.5 py-2 text-sm font-semibold text-white shadow-lg shadow-violet-500/30 transition hover:brightness-105"
       >
-        <MessageSquareText className="h-4 w-4" />
+        <DoraMiniAvatar className="h-7 w-7 rounded-full ring-2 ring-white/80" />
         Doubt Solver
       </button>
 
       {open && (
-        <div className="fixed bottom-5 right-5 z-50 flex h-[540px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-2xl">
-          <div className="flex items-start justify-between border-b border-ink-200 bg-ink-900 px-4 py-3 text-white">
-            <div>
-              <h3 className="text-sm font-semibold">Academic Doubt Solver</h3>
-              <p className="text-[11px] text-ink-300">
-                Optional Gemini tutor · Never used for grading
-              </p>
+        <div className="fixed bottom-5 right-5 z-50 flex h-[540px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-2xl">
+          <div className="flex items-center justify-between border-b border-violet-200/70 bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-3 text-white">
+            <div className="flex items-center gap-2.5">
+              <DoraMiniAvatar className="h-9 w-9 shrink-0 rounded-full ring-2 ring-white/90" />
+              <div>
+                <h3 className="text-sm font-semibold leading-tight">Doubt Solver</h3>
+                <p className="text-[11px] font-medium text-white/90">
+                  Ask for confusion → clarity
+                </p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg p-1 text-ink-300 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-1 text-white/80 hover:bg-white/15 hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
-          </div>
-
-          <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-            <span>
-              Official examination grading uses only the deterministic textbook rule engine.
-            </span>
           </div>
 
           <div className="space-y-1.5 border-b border-ink-100 px-3 py-2">
@@ -152,10 +172,8 @@ export const DoubtChatbot: React.FC = () => {
 
           <div className="flex-1 space-y-3 overflow-y-auto bg-ink-50 p-3">
             {messages.length === 0 && (
-              <p className="rounded-lg border border-dashed border-ink-200 bg-white p-3 text-xs text-ink-500">
-                Ask any textbook concept question here. Requires{' '}
-                <code className="font-mono">GEMINI_API_KEY</code> configured in{' '}
-                <code className="font-mono">backend/.env</code>.
+              <p className="rounded-lg border border-dashed border-violet-200 bg-white p-3 text-xs text-ink-500">
+                Hi! I&apos;m ready to help—ask any concept question for clarity ✨
               </p>
             )}
             {messages.map((m) => (

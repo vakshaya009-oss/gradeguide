@@ -132,9 +132,16 @@ export const DashboardPage: React.FC = () => {
               : 'Real-time evaluation metrics driven strictly by textbook rubrics.'}
           </p>
         </div>
-        <Link to="/submit" className="btn-primary">
-          <Upload className="h-4 w-4" /> Submit Answer Sheet
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <img
+            src="/submit-helper.jpg"
+            alt="Study helper"
+            className="h-11 w-11 shrink-0 rounded-xl border border-violet-200/70 bg-white object-cover shadow-sm"
+          />
+          <Link to="/submit" className="btn-primary">
+            <Upload className="h-4 w-4" /> Submit Answer Sheet
+          </Link>
+        </div>
       </div>
 
       {/* KPI Row */}

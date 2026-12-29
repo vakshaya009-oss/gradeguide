@@ -54,8 +54,8 @@ export const AuthPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-ink-900">AcadMetrics</h1>
-              <p className="text-xs text-ink-500">
-                Textbook-Based Rule-Driven Answer Evaluation
+              <p className="text-xs font-medium text-violet-600">
+                Learn · Practice · Get Ready
               </p>
             </div>
           </div>

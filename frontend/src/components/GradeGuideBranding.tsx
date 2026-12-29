@@ -16,6 +16,12 @@ export const GradeGuideBranding: React.FC = () => {
       >
         ACADMETRICS
       </h1>
+      <p
+        className="gg-fade-up mt-2 text-sm font-semibold tracking-[0.18em] text-cyan-200 uppercase sm:text-base"
+        style={{ animationDelay: '300ms' }}
+      >
+        Learn · Practice · Get Ready
+      </p>
 
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm font-medium text-emerald-100/90 sm:gap-3 sm:text-lg">
         {STEPS.map((word, index) => (

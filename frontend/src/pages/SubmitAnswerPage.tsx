@@ -228,12 +228,19 @@ export const SubmitAnswerPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-ink-900">Submit Answer Sheet</h1>
-        <p className="mt-1 text-sm text-ink-500">
-          Capture handwritten pages using your camera or upload images/PDFs for deterministic
-          rule-based evaluation.
-        </p>
+      <div className="flex items-center gap-3">
+        <img
+          src="/submit-helper.jpg"
+          alt="Study helper"
+          className="h-14 w-14 shrink-0 rounded-2xl border border-violet-200/70 bg-white object-cover shadow-sm"
+        />
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink-900">Submit Answer Sheet</h1>
+          <p className="mt-1 text-sm text-ink-500">
+            Capture handwritten pages using your camera or upload images/PDFs for deterministic
+            rule-based evaluation.
+          </p>
+        </div>
       </div>
 
       {/* Step 1: Subject & Exam Selection */}

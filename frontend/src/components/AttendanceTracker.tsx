@@ -95,6 +95,36 @@ const CONFETTI_PIECES = Array.from({ length: 14 }, (_, i) => {
   };
 });
 
+const BoyThrowingPapers: React.FC = () => (
+  <svg
+    viewBox="0 0 64 64"
+    className="pointer-events-none absolute -top-9 left-1/2 z-20 h-10 w-10 -translate-x-1/2 drop-shadow-sm"
+    aria-hidden="true"
+  >
+    {/* Head */}
+    <circle cx="32" cy="18" r="9" fill="#f6c79c" />
+    {/* Hair */}
+    <path d="M23 17c1-7 6-10 11-10 4 0 7 3 8 8-3-2-6-2-9-1-4 1-7 2-10 3z" fill="#3b1d0a" />
+    {/* Eyes & smile */}
+    <circle cx="29" cy="18" r="1.3" fill="#1f2937" />
+    <circle cx="35" cy="18" r="1.3" fill="#1f2937" />
+    <path d="M29.5 22c1.5 1.5 3.5 1.5 5 0" fill="none" stroke="#7c2d12" strokeWidth="1.2" strokeLinecap="round" />
+    {/* Shirt */}
+    <path d="M23 28h18l2 16H21l2-16z" fill="#06b6d4" rx="4" />
+    {/* Arms raised throwing papers */}
+    <path d="M23 30L12 18" stroke="#f6c79c" strokeWidth="4" strokeLinecap="round" />
+    <path d="M41 30L52 17" stroke="#f6c79c" strokeWidth="4" strokeLinecap="round" />
+    {/* Little colourful papers leaving hands */}
+    <rect x="6" y="10" width="5" height="6" rx="1" fill="#ec4899" transform="rotate(-25 8 13)" />
+    <rect x="52" y="9" width="5" height="6" rx="1" fill="#f59e0b" transform="rotate(22 54 12)" />
+    <rect x="16" y="6" width="4" height="5" rx="1" fill="#7c3aed" transform="rotate(-12 18 8)" />
+    <rect x="44" y="6" width="4" height="5" rx="1" fill="#10b981" transform="rotate(15 46 8)" />
+    {/* Legs */}
+    <rect x="25" y="44" width="5" height="12" rx="2" fill="#312e81" />
+    <rect x="34" y="44" width="5" height="12" rx="2" fill="#312e81" />
+  </svg>
+);
+
 export const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ submissions }) => {
   const { user } = useAuth();
   const [records, setRecords] = useState<AcademicAttendance[]>([]);
@@ -440,8 +470,10 @@ export const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ submission
                 ) : (
                   <span>{day.dayNum}</span>
                 )}
-                {celebratingDay === day.key && (
-                  <div className="pointer-events-none absolute inset-0 overflow-visible" aria-hidden="true">
+                {day.isToday && (celebratingDay === day.key || day.active) && (
+                  <>
+                    <BoyThrowingPapers />
+                    <div className="pointer-events-none absolute inset-0 overflow-visible" aria-hidden="true">
                     {CONFETTI_PIECES.map((piece) => (
                       <span
                         key={piece.id}
@@ -458,7 +490,8 @@ export const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ submission
                         }
                       />
                     ))}
-                  </div>
+                    </div>
+                  </>
                 )}
               </div>
             ))}
