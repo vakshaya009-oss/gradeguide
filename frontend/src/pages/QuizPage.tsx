@@ -7,6 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
+  FileText,
   HelpCircle,
   Loader2,
   Play,
@@ -14,6 +16,8 @@ import {
   Send,
   Sparkles,
   Trophy,
+  Volume2,
+  VolumeX,
   XCircle,
 } from 'lucide-react';
 import {
@@ -27,9 +31,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { backendApi } from '../lib/api';
+import { PageTurnTransition } from '../components/PageTurnTransition';
 
 interface SubjectOption {
   id: string;
@@ -96,16 +102,34 @@ function formatTime(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+interface ModelPaperOption {
+  id: string;
+  title: string;
+  exam_code: string | null;
+  exam_date: string | null;
+  total_marks: number | null;
+  subject_id: string;
+  file_url?: string | null;
+}
+
 export const QuizPage: React.FC = () => {
   const { user } = useAuth();
-  const [view, setView] = useState<'setup' | 'active' | 'result' | 'analytics'>('setup');
+  const [view, setView] = useState<'setup' | 'papers' | 'active' | 'result' | 'analytics'>('setup');
 
   // Setup state
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [chapters, setChapters] = useState<ChapterOption[]>([]);
+  const [modelPapers, setModelPapers] = useState<ModelPaperOption[]>([]);
+  const [papersLoading, setPapersLoading] = useState(false);
   const [semester, setSemester] = useState('Semester 1');
   const [subjectId, setSubjectId] = useState('');
   const [chapterId, setChapterId] = useState('');
+
+  // Full-screen book page-turn transition state
+  const [pageTurnActive, setPageTurnActive] = useState(false);
+  const [pageTurnSubject, setPageTurnSubject] = useState('');
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const [questionCount, setQuestionCount] = useState<5 | 10 | 15 | 20>(10);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
   const [useTimer, setUseTimer] = useState(true);
@@ -318,33 +342,112 @@ export const QuizPage: React.FC = () => {
     return { avg, highest, chapterStats, subjectStats, weakChapters, trend };
   }, [history]);
 
+  const handleSubjectChange = (nextSubjectId: string) => {
+    if (nextSubjectId === subjectId) return;
+    const nextSubject = subjects.find((s) => s.id === nextSubjectId);
+    setSubjectId(nextSubjectId);
+    if (nextSubject) {
+      setPageTurnSubject(nextSubject.name);
+      setPageTurnActive(true);
+    }
+  };
+
+  // Load genuine model papers / examinations for the selected subject (never fake data)
+  useEffect(() => {
+    if (!supabase || !subjectId) {
+      setModelPapers([]);
+      return;
+    }
+    let cancelled = false;
+    const loadPapers = async () => {
+      setPapersLoading(true);
+      try {
+        const { data } = await supabase!
+          .from('examinations')
+          .select('id, title, exam_code, exam_date, total_marks, subject_id')
+          .eq('subject_id', subjectId)
+          .order('exam_date', { ascending: false });
+        if (!cancelled) {
+          setModelPapers((data as ModelPaperOption[]) || []);
+        }
+      } catch {
+        if (!cancelled) setModelPapers([]);
+      } finally {
+        if (!cancelled) setPapersLoading(false);
+      }
+    };
+    loadPapers();
+    return () => {
+      cancelled = true;
+    };
+  }, [subjectId]);
+
   const currentQuestion = questions[currentIdx];
 
   return (
     <div className="space-y-6">
+      <PageTurnTransition
+        active={pageTurnActive}
+        subjectName={pageTurnSubject}
+        soundEnabled={soundEnabled}
+        reducedMotion={reducedMotion}
+        onComplete={() => setPageTurnActive(false)}
+      />
+
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-ink-900">
-            <Sparkles className="h-6 w-6 text-emerald-600" />
-            Smart Chapter-Wise MCQ Quiz
+            <Sparkles className="h-6 w-6 text-violet-600" />
+            Practice
           </h1>
           <p className="mt-1 text-sm text-ink-500">
-            Practice MCQs generated from your uploaded textbook chapters. Separate from official exam grading.
+            Chapter-wise MCQ practice and subject model papers from your uploaded curriculum.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSoundEnabled((v) => !v)}
+            title={soundEnabled ? 'Mute page-turn sound' : 'Enable page-turn sound'}
+            className="inline-flex items-center gap-1 rounded-xl border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-medium text-ink-700 hover:bg-violet-50"
+          >
+            {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-violet-600" /> : <VolumeX className="h-3.5 w-3.5 text-ink-400" />}
+            Sound
+          </button>
+          <button
+            type="button"
+            onClick={() => setReducedMotion((v) => !v)}
+            className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+              reducedMotion
+                ? 'border-violet-400 bg-violet-100 text-violet-800'
+                : 'border-violet-200 bg-white text-ink-700 hover:bg-violet-50'
+            }`}
+          >
+            {reducedMotion ? 'Motion: Reduced' : 'Motion: Full'}
+          </button>
           <button
             type="button"
             onClick={() => setView('setup')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
               view === 'setup'
-                ? 'bg-ink-900 text-white'
-                : 'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
+                ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-sm'
+                : 'border border-violet-200 bg-white text-ink-700 hover:bg-violet-50'
             }`}
           >
-            New Quiz
+            Practice Quiz
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('papers')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+              view === 'papers'
+                ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-sm'
+                : 'border border-violet-200 bg-white text-ink-700 hover:bg-violet-50'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" /> Model Papers
           </button>
           <button
             type="button"
@@ -352,13 +455,13 @@ export const QuizPage: React.FC = () => {
               loadHistory();
               setView('analytics');
             }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
               view === 'analytics'
-                ? 'bg-ink-900 text-white'
-                : 'border border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
+                ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-sm'
+                : 'border border-violet-200 bg-white text-ink-700 hover:bg-violet-50'
             }`}
           >
-            <BarChart3 className="h-3.5 w-3.5" /> Quiz Analytics
+            <BarChart3 className="h-3.5 w-3.5" /> Practice Analytics
           </button>
         </div>
       </div>
@@ -398,7 +501,7 @@ export const QuizPage: React.FC = () => {
               <label className="mb-1 block text-xs font-medium text-ink-700">Subject</label>
               <select
                 value={subjectId}
-                onChange={(e) => setSubjectId(e.target.value)}
+                onChange={(e) => handleSubjectChange(e.target.value)}
                 className="input w-full"
               >
                 {subjects.length === 0 && <option value="">No subjects available</option>}
@@ -507,10 +610,90 @@ export const QuizPage: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4" /> Start Smart Quiz
+                  <Play className="h-4 w-4" /> Start Practice
                 </>
               )}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODEL PAPERS VIEW */}
+      {view === 'papers' && (
+        <div className="space-y-4">
+          <div className="card p-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-ink-900">Subject Model Papers</h2>
+                <p className="mt-1 text-xs text-ink-500">
+                  Showing only genuinely uploaded papers for the selected subject.
+                </p>
+              </div>
+              <div className="w-full sm:w-72">
+                <label className="mb-1 block text-xs font-medium text-ink-700">Select Subject</label>
+                <select
+                  value={subjectId}
+                  onChange={(e) => handleSubjectChange(e.target.value)}
+                  className="input w-full"
+                >
+                  {subjects.length === 0 && <option value="">No subjects available</option>}
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              {papersLoading ? (
+                <div className="flex items-center gap-2 py-8 text-sm text-ink-500">
+                  <Loader2 className="h-4 w-4 animate-spin text-violet-600" />
+                  Loading model papers…
+                </div>
+              ) : modelPapers.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-violet-200 bg-violet-50/40 p-8 text-center">
+                  <FileText className="mx-auto h-8 w-8 text-violet-400" />
+                  <p className="mt-2 text-sm font-medium text-ink-700">
+                    No model papers uploaded for this subject yet.
+                  </p>
+                  <p className="mt-1 text-xs text-ink-500">
+                    AcadMetrics only displays genuinely uploaded papers—never fake placeholders.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {modelPapers.map((paper) => (
+                    <div
+                      key={paper.id}
+                      className="flex flex-col justify-between rounded-2xl border border-violet-200/80 bg-white p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md"
+                    >
+                      <div>
+                        <span className="inline-flex rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800">
+                          {paper.exam_code || 'Model Paper'}
+                        </span>
+                        <h3 className="mt-2 text-sm font-semibold text-ink-900">{paper.title}</h3>
+                        <p className="mt-1 text-xs text-ink-500">
+                          {paper.exam_date
+                            ? new Date(paper.exam_date).toLocaleDateString()
+                            : 'Date unassigned'}
+                          {paper.total_marks ? ` · ${paper.total_marks} marks` : ''}
+                        </p>
+                      </div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Link
+                          to="/submit"
+                          className="btn-primary flex-1 py-1.5 text-xs"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" /> Attempt Paper
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

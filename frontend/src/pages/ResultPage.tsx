@@ -22,6 +22,23 @@ const cardBorderByHighlight: Record<HighlightColor, string> = {
   yellow: 'border-amber-300 bg-amber-50/50',
 };
 
+function getFriendlyAccuracyIndicator(marksAwarded: number, maxMarks: number, highlight: HighlightColor) {
+  const ratio = maxMarks > 0 ? marksAwarded / maxMarks : 0;
+  if (highlight === 'green' || ratio >= 0.9) {
+    return { emoji: '🌟', label: 'Excellent accuracy', className: 'bg-emerald-100 text-emerald-900 border-emerald-200' };
+  }
+  if (ratio >= 0.7) {
+    return { emoji: '😊', label: 'Good understanding', className: 'bg-teal-100 text-teal-900 border-teal-200' };
+  }
+  if (highlight === 'yellow' || ratio >= 0.45) {
+    return { emoji: '👍', label: 'Almost there', className: 'bg-amber-100 text-amber-900 border-amber-200' };
+  }
+  if (ratio > 0) {
+    return { emoji: '🌱', label: 'Keep practising', className: 'bg-orange-100 text-orange-900 border-orange-200' };
+  }
+  return { emoji: '💡', label: 'Needs improvement', className: 'bg-rose-100 text-rose-900 border-rose-200' };
+}
+
 export const ResultPage: React.FC = () => {
   const { submissionId } = useParams();
   const [submission, setSubmission] = useState<Submission | null>(null);
@@ -370,7 +387,13 @@ export const ResultPage: React.FC = () => {
             No per-question evaluation records exist yet for this submission.
           </div>
         ) : (
-          results.map((r) => (
+          results.map((r) => {
+            const indicator = getFriendlyAccuracyIndicator(
+              Number(r.marks_awarded ?? 0),
+              Number(r.max_marks ?? 0),
+              r.highlight_color
+            );
+            return (
             <article
               key={r.id}
               className={`rounded-2xl border-2 p-5 shadow-sm ${
@@ -385,6 +408,12 @@ export const ResultPage: React.FC = () => {
                       Q{r.question_number}
                     </span>
                     <HighlightBadge color={r.highlight_color} status={r.status} />
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${indicator.className}`}
+                    >
+                      <span aria-hidden="true">{indicator.emoji}</span>
+                      {indicator.label}
+                    </span>
                     {r.ocr_confidence !== null && (
                       <span className="text-xs text-ink-600">
                         OCR Confidence: {Math.round(Number(r.ocr_confidence) * 100)}%
@@ -543,7 +572,8 @@ export const ResultPage: React.FC = () => {
                 </details>
               )}
             </article>
-          ))
+            );
+          })
         )}
       </div>
     </div>

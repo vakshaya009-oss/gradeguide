@@ -10,16 +10,17 @@ import {
   LogOut,
   LogIn,
   Sparkles,
+  LineChart,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SetupBanner } from './SetupBanner';
 import { DoubtChatbot } from './DoubtChatbot';
 
 const navItemClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+  `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition ${
     isActive
-      ? 'bg-ink-900 text-white shadow-sm'
-      : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'
+      ? 'bg-gradient-to-r from-violet-600 to-cyan-500 text-white shadow-md shadow-violet-500/25'
+      : 'text-ink-600 hover:bg-violet-50 hover:text-violet-800'
   }`;
 
 export const Layout: React.FC = () => {
@@ -32,17 +33,17 @@ export const Layout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-ink-50">
+    <div className="min-h-screen bg-transparent">
       <div className="mx-auto flex min-h-screen max-w-[1440px]">
         {/* Sidebar */}
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-ink-200 bg-white p-4 lg:flex">
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-violet-200/70 bg-white/85 p-4 backdrop-blur-md lg:flex">
           <div className="mb-6 flex items-center gap-2.5 px-2 pt-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink-900 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/25">
               <BookOpenCheck className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-tight text-ink-900">GradeGuide</p>
-              <p className="text-[11px] font-medium text-ink-500">Rule-Driven Evaluator</p>
+              <p className="text-sm font-bold leading-tight text-ink-900">AcadMetrics</p>
+              <p className="text-[11px] font-medium text-violet-600">Rule-Driven Evaluator</p>
             </div>
           </div>
 
@@ -53,11 +54,14 @@ export const Layout: React.FC = () => {
             <NavLink to="/" end className={navItemClass}>
               <LayoutDashboard className="h-4 w-4" /> Dashboard
             </NavLink>
+            <NavLink to="/insights" className={navItemClass}>
+              <LineChart className="h-4 w-4" /> Subject Insights
+            </NavLink>
             <NavLink to="/submit" className={navItemClass}>
               <Upload className="h-4 w-4" /> Submit Answer Sheet
             </NavLink>
             <NavLink to="/quiz" className={navItemClass}>
-              <Sparkles className="h-4 w-4" /> Smart MCQ Quiz
+              <Sparkles className="h-4 w-4" /> Practice
             </NavLink>
             <NavLink to="/history" className={navItemClass}>
               <History className="h-4 w-4" /> Evaluation History
@@ -114,15 +118,16 @@ export const Layout: React.FC = () => {
         {/* Main Content */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile Header */}
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-ink-200 bg-white px-4 py-3 lg:hidden">
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-violet-200/70 bg-white/90 px-4 py-3 backdrop-blur-md lg:hidden">
             <div className="flex items-center gap-2">
-              <BookOpenCheck className="h-5 w-5 text-ink-900" />
-              <span className="text-sm font-bold text-ink-900">GradeGuide</span>
+              <BookOpenCheck className="h-5 w-5 text-violet-600" />
+              <span className="text-sm font-bold text-ink-900">AcadMetrics</span>
             </div>
-            <div className="flex items-center gap-3 text-xs font-medium">
-              <NavLink to="/">Dashboard</NavLink>
+            <div className="flex items-center gap-2.5 text-xs font-medium">
+              <NavLink to="/">Home</NavLink>
+              <NavLink to="/insights">Insights</NavLink>
               <NavLink to="/submit">Submit</NavLink>
-              <NavLink to="/quiz">Quiz</NavLink>
+              <NavLink to="/quiz">Practice</NavLink>
               <NavLink to="/history">History</NavLink>
               {(profile?.role === 'admin' || !configured) && (
                 <NavLink to="/admin/textbooks">Admin</NavLink>

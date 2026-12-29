@@ -14,7 +14,7 @@ export const GradeGuideBranding: React.FC = () => {
         className="gg-fade-up mt-6 text-3xl font-extrabold tracking-[0.22em] text-white sm:text-5xl"
         style={{ animationDelay: '150ms' }}
       >
-        GRADEGUIDE
+        ACADMETRICS
       </h1>
 
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm font-medium text-emerald-100/90 sm:gap-3 sm:text-lg">

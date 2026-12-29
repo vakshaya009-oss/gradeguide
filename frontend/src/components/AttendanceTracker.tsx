@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarCheck2,
   Check,
@@ -80,11 +80,28 @@ const ACTIVITY_LABELS: Record<string, string> = {
   revision_session: 'Revision Session',
 };
 
+const CONFETTI_COLORS = ['#7c3aed', '#06b6d4', '#ec4899', '#10b981', '#f59e0b', '#6366f1'];
+
+const CONFETTI_PIECES = Array.from({ length: 14 }, (_, i) => {
+  const angle = -150 + (i * 120) / 13;
+  const dist = 42 + (i % 4) * 18;
+  const rad = (angle * Math.PI) / 180;
+  return {
+    id: i,
+    cx: `${Math.round(Math.cos(rad) * dist)}px`,
+    cy: `${Math.round(Math.sin(rad) * dist)}px`,
+    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    delay: `${(i % 5) * 35}ms`,
+  };
+});
+
 export const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ submissions }) => {
   const { user } = useAuth();
   const [records, setRecords] = useState<AcademicAttendance[]>([]);
   const [loading, setLoading] = useState(false);
   const [tableMissing, setTableMissing] = useState(false);
+  const [celebratingDay, setCelebratingDay] = useState<string | null>(null);
+  const prevActiveKeysRef = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (!supabase || !user) return;
@@ -175,6 +192,28 @@ export const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ submission
     () => Array.from(activeDayMap.keys()).sort(),
     [activeDayMap]
   );
+
+  // Trigger celebratory confetti only when a new attendance day is recorded after initial load
+  useEffect(() => {
+    const currentSet = new Set(sortedActiveKeys);
+    if (prevActiveKeysRef.current === null) {
+      if (!loading) prevActiveKeysRef.current = currentSet;
+      return;
+    }
+    let newlyRecorded: string | null = null;
+    for (const key of currentSet) {
+      if (!prevActiveKeysRef.current.has(key)) {
+        newlyRecorded = key;
+        break;
+      }
+    }
+    prevActiveKeysRef.current = currentSet;
+    if (newlyRecorded) {
+      setCelebratingDay(newlyRecorded);
+      const timer = window.setTimeout(() => setCelebratingDay(null), 1100);
+      return () => window.clearTimeout(timer);
+    }
+  }, [sortedActiveKeys, loading]);
 
   // Last 30 calendar days (oldest -> newest)
   const last30Days = useMemo(() => {
@@ -400,6 +439,26 @@ export const AttendanceTracker: React.FC<AttendanceTrackerProps> = ({ submission
                   <Check className="h-4 w-4" strokeWidth={3} />
                 ) : (
                   <span>{day.dayNum}</span>
+                )}
+                {celebratingDay === day.key && (
+                  <div className="pointer-events-none absolute inset-0 overflow-visible" aria-hidden="true">
+                    {CONFETTI_PIECES.map((piece) => (
+                      <span
+                        key={piece.id}
+                        className="am-confetti-piece"
+                        style={
+                          {
+                            left: '50%',
+                            top: '30%',
+                            backgroundColor: piece.color,
+                            animationDelay: piece.delay,
+                            '--cx': piece.cx,
+                            '--cy': piece.cy,
+                          } as React.CSSProperties
+                        }
+                      />
+                    ))}
+                  </div>
                 )}
               </div>
             ))}

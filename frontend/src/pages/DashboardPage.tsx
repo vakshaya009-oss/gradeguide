@@ -1,25 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowRight,
   Award,
-  BarChart3,
-  TrendingUp,
   Upload,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 import { SubmissionStatusBadge } from '../components/StatusBadge';
@@ -27,7 +12,7 @@ import { AttendanceTracker } from '../components/AttendanceTracker';
 import type { Submission } from '../types';
 
 export const DashboardPage: React.FC = () => {
-  const { user, profile, configured } = useAuth();
+  const { user, profile } = useAuth();
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -223,92 +208,21 @@ export const DashboardPage: React.FC = () => {
       {/* Daily Academic Attendance & Streak Tracker */}
       <AttendanceTracker submissions={submissions} />
 
-      {/* Subjects Below 70 Alert */}
-      {belowSeventy.length > 0 && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
-            <div className="flex-1">
-              <h2 className="text-sm font-semibold text-red-900">
-                Subjects Scoring Below 70%
-              </h2>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {belowSeventy.map((s) => (
-                  <span
-                    key={s.subject}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white px-3 py-1 text-xs font-medium text-red-800"
-                  >
-                    {s.subject}: <strong>{s.average}%</strong>
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
+      {/* Link to dedicated Subject Insights page */}
+      <div className="card flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-violet-50/90 via-white to-cyan-50/90 p-5">
+        <div>
+          <h2 className="text-sm font-semibold text-ink-900">
+            Subject Insights &amp; Weak-Subject Analytics
+          </h2>
+          <p className="mt-1 text-xs text-ink-500">
+            {belowSeventy.length > 0
+              ? `${belowSeventy.length} subject${belowSeventy.length === 1 ? ' is' : 's are'} below 70%. View detailed subject-wise graphs, marks, and trends.`
+              : 'View detailed subject-wise graphs, marks, percentages, and performance trends.'}
+          </p>
         </div>
-      )}
-
-      {/* Charts */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-ink-600" />
-            <h2 className="text-sm font-semibold text-ink-900">Subject-Wise Performance</h2>
-          </div>
-          {subjectStats.length === 0 ? (
-            <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-ink-200 text-center text-sm text-ink-500">
-              {configured
-                ? 'No evaluated examinations yet. Submit an answer sheet to see real subject scores.'
-                : 'Connect Supabase to display real subject-wise evaluation graphs.'}
-            </div>
-          ) : (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={subjectStats}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="subject" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} unit="%" />
-                  <Tooltip />
-                  <ReferenceLine y={70} stroke="#dc2626" strokeDasharray="4 4" label="70%" />
-                  <Bar dataKey="average" fill="#1f2532" radius={[6, 6, 0, 0]} name="Avg %" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="card p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-ink-600" />
-            <h2 className="text-sm font-semibold text-ink-900">Improvement Tracking</h2>
-          </div>
-          {improvementTrend.length === 0 ? (
-            <div className="flex h-64 items-center justify-center rounded-lg border border-dashed border-ink-200 text-center text-sm text-ink-500">
-              {configured
-                ? 'Complete at least one evaluation to start tracking score progression.'
-                : 'Connect Supabase to track improvement across examinations.'}
-            </div>
-          ) : (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={improvementTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} unit="%" />
-                  <Tooltip />
-                  <ReferenceLine y={70} stroke="#d97706" strokeDasharray="4 4" />
-                  <Line
-                    type="monotone"
-                    dataKey="percentage"
-                    stroke="#059669"
-                    strokeWidth={2.5}
-                    dot={{ r: 4 }}
-                    name="Score %"
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
+        <Link to="/insights" className="btn-primary">
+          Open Subject Insights <ArrowRight className="h-4 w-4" />
+        </Link>
       </div>
 
       {/* Recent Evaluation History */}

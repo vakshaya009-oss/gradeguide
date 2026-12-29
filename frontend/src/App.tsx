@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthenticationPage } from './components/AuthenticationPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { SubjectInsightsPage } from './pages/SubjectInsightsPage';
 import { SubmitAnswerPage } from './pages/SubmitAnswerPage';
 import { EvaluationHistoryPage } from './pages/EvaluationHistoryPage';
 import { ResultPage } from './pages/ResultPage';
@@ -33,6 +34,7 @@ export const App: React.FC = () => {
             }
           >
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/insights" element={<SubjectInsightsPage />} />
             <Route path="/submit" element={<SubmitAnswerPage />} />
             <Route path="/history" element={<EvaluationHistoryPage />} />
             <Route path="/results/:submissionId" element={<ResultPage />} />

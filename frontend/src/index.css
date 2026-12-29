@@ -4,29 +4,108 @@
 
 @layer base {
   body {
-    @apply bg-ink-50 text-ink-900;
+    @apply text-ink-900;
+    background:
+      radial-gradient(circle at 8% 10%, rgba(196, 181, 253, 0.35), transparent 36%),
+      radial-gradient(circle at 92% 14%, rgba(167, 243, 208, 0.32), transparent 34%),
+      radial-gradient(circle at 80% 90%, rgba(186, 230, 253, 0.3), transparent 38%),
+      #f8f7ff;
+    background-attachment: fixed;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-ink-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-violet-200/70 bg-white/90 shadow-sm backdrop-blur-sm;
+    box-shadow: 0 4px 20px -6px rgba(124, 58, 237, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ink-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50;
+    background: linear-gradient(135deg, #7c3aed 0%, #6366f1 55%, #06b6d4 100%);
+    box-shadow: 0 4px 14px -2px rgba(124, 58, 237, 0.42);
+  }
+  .btn-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+    box-shadow: 0 6px 20px -2px rgba(124, 58, 237, 0.5);
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-ink-200 bg-white px-4 py-2 text-sm font-medium text-ink-800 transition hover:bg-ink-100 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-violet-200 bg-white/90 px-4 py-2 text-sm font-medium text-ink-800 transition hover:border-violet-300 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .input-field {
-    @apply w-full rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:border-ink-700 focus:outline-none focus:ring-2 focus:ring-ink-900/10;
+  .input-field,
+  .input {
+    @apply w-full rounded-xl border border-violet-200/90 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-400 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20;
   }
   .label-text {
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-ink-600;
+  }
+}
+
+/* Confetti celebration inside Attendance Tracker */
+@keyframes am-confetti-fly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.7) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--cx) * 0.45), calc(var(--cy) * 0.7)) scale(1.05) rotate(160deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--cx)), var(--cy)) scale(0.85) rotate(420deg);
+  }
+}
+
+.am-confetti-piece {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: am-confetti-fly 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Full-screen 3D Book Page-Turn Transition */
+@keyframes am-book-turn {
+  0% {
+    transform: perspective(1800px) rotateY(0deg);
+    box-shadow: -8px 0 32px rgba(76, 29, 149, 0.12);
+  }
+  45% {
+    box-shadow: -28px 0 60px rgba(76, 29, 149, 0.28);
+  }
+  100% {
+    transform: perspective(1800px) rotateY(-172deg);
+    box-shadow: -4px 0 18px rgba(76, 29, 149, 0.08);
+  }
+}
+
+@keyframes am-book-fade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.am-page-turn-overlay {
+  animation: am-book-fade 720ms ease-in-out forwards;
+}
+
+.am-page-turn-leaf {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  animation: am-book-turn 680ms cubic-bezier(0.42, 0.08, 0.22, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .am-confetti-piece,
+  .am-page-turn-overlay,
+  .am-page-turn-leaf {
+    animation: none !important;
   }
 }
 

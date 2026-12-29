@@ -49,11 +49,11 @@ export const AuthPage: React.FC = () => {
 
         <div className="card p-7">
           <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-ink-900 text-white">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-cyan-500 text-white shadow-md shadow-violet-500/30">
               <BookOpenCheck className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-ink-900">GradeGuide</h1>
+              <h1 className="text-xl font-bold text-ink-900">AcadMetrics</h1>
               <p className="text-xs text-ink-500">
                 Textbook-Based Rule-Driven Answer Evaluation
               </p>
